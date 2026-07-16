@@ -1,0 +1,259 @@
+% DSP501 Final Presentation — Group 4 (10-12 minutes, ~14 slides)
+% Build: ~/.local/bin/tectonic slides.tex   (figures copied into this directory)
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{Madrid}
+\usecolortheme{seahorse}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\setbeamertemplate{navigation symbols}{}
+\setbeamerfont{footnote}{size=\tiny}
+
+\title[Bearing Health Classification]{Three-Stage Bearing Health Classification in a
+Run-to-Failure Setting}
+\subtitle{Using Window-Based FIR Filters, STFT, and Temperature Trends\\
+\vspace{2mm}{\small DSP501 Final Assignment --- Group 4}}
+\author[Group 4]{Huynh Ke Tu \and Truong Long \and Nguyen Tran Quoc Tinh \and Tran Tien Cuong}
+\institute[FSB]{FPT School of Business and Technology (FSB), Ho Chi Minh City}
+\date{}
+
+\begin{document}
+
+% ---------- 1 ----------
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ---------- 2 ----------
+\begin{frame}{Motivation \& Research Problem}
+\begin{columns}
+\column{0.55\textwidth}
+\textbf{Why bearings?}
+\begin{itemize}
+  \item Most failure-prone component of rotating machinery $\rightarrow$ unplanned downtime
+  \item Goal of condition-based maintenance: catch the \alert{Degrading} stage early,
+        not just the final failure
+\end{itemize}
+\vspace{2mm}
+\textbf{Two gaps in existing work}
+\begin{enumerate}
+  \item Random window-level splits \alert{leak} near-identical windows between
+        train and test $\rightarrow$ inflated accuracy
+  \item Most models are \alert{vibration-only}; temperature is ignored
+\end{enumerate}
+\column{0.42\textwidth}
+\begin{block}{Problem statement}
+Robust 3-stage bearing health classification (Healthy / Degrading / Fault) under a
+\textbf{leakage-aware, run-to-failure} evaluation, using vibration + temperature
+jointly.
+\end{block}
+\end{columns}
+\end{frame}
+
+% ---------- 3 ----------
+\begin{frame}{Research Questions \& Hypotheses}
+\begin{itemize}
+  \item[\textbf{RQ1}] Does \textbf{FIR high-pass pre-filtering} improve classification? \hfill (H1)
+  \item[\textbf{RQ2}] Does \textbf{fusing temperature} with vibration improve late-life recognition? \hfill (H2)
+  \item[\textbf{RQ3}] Does the \textbf{deep model} beat handcrafted features + SVM? \hfill (H3)
+  \item[\textbf{RQ4}] Does a model trained on \textbf{early life only} generalize to unseen late life?
+\end{itemize}
+\vspace{3mm}
+\begin{block}{Design principle}
+Every experiment is a \textbf{controlled comparison}: four models that differ in
+exactly one component, evaluated under two protocols.
+\end{block}
+\end{frame}
+
+% ---------- 4 ----------
+\begin{frame}{Dataset: Run-to-Failure Ball Bearing (Jung et al., 2024)}
+\begin{columns}
+\column{0.5\textwidth}
+\begin{itemize}
+  \item \textbf{129 CSV files} = one complete lifetime, chronological
+  \item Each file: 78.125\,s @ \textbf{25.6 kHz}, 4 synchronized channels
+        (vibration $x$/$y$, bearing + ambient temperature)
+  \item Normalized time-to-failure: $\mathrm{TTF}\% = i/128$
+\end{itemize}
+\column{0.47\textwidth}
+\begin{table}
+\small
+\begin{tabular}{lcc}
+\toprule
+Stage & TTF range & Files \\
+\midrule
+Healthy & $[0, 60)\%$ & 77 \\
+Degrading & $[60, 90)\%$ & 39 \\
+Fault & $[90, 100]\%$ & 13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\centering \small realistic class imbalance
+\end{columns}
+\vspace{2mm}
+\centering
+1.0\,s windows, 50\% overlap $\rightarrow$ \textbf{19{,}995 windows} total
+\end{frame}
+
+% ---------- 5 ----------
+\begin{frame}{Proposed Pipeline (late fusion)}
+\centering
+\includegraphics[width=0.95\textwidth]{Block_diagram.png}
+\vspace{1mm}
+\begin{itemize}
+  \item Compact: \textbf{1.2M parameters}, trains on a 4\,GB laptop GPU
+  \item Same code path with temperature branch disabled = vibration-only baseline
+        (architectural parity for the ablation)
+\end{itemize}
+\end{frame}
+
+% ---------- 6 ----------
+\begin{frame}{DSP Technique 1: Window-Based FIR High-Pass Filter}
+\centering
+\includegraphics[width=0.8\textwidth]{fir_response.png}
+\begin{itemize}
+  \item 101-tap \textbf{Hamming-window} design, cutoff 50\,Hz, linear phase,
+        ${\approx}47$\,dB stop-band attenuation
+  \item Intent: suppress shaft-rotation content (${\approx}29.5$\,Hz) while keeping
+        kHz-range bearing-defect bands
+\end{itemize}
+\end{frame}
+
+% ---------- 7 ----------
+\begin{frame}{DSP Technique 2: STFT Log-Spectrograms}
+\centering
+\includegraphics[width=0.88\textwidth]{spectrogram_stages.png}
+\begin{itemize}
+  \item Hann window, $n_{\mathrm{fft}}=2048$, hop 512 $\rightarrow$ 12.5\,Hz / 20\,ms resolution;
+        resized to $160{\times}160$, \textbf{per-frequency normalization}
+  \item Stages look alike to the \emph{human} eye --- differences are subtle texture
+        patterns $\rightarrow$ exactly why we use a CNN (and why temperature helps)
+\end{itemize}
+\end{frame}
+
+% ---------- 8 ----------
+\begin{frame}{DSP Technique 3: Temperature Trend Descriptor (6-D)}
+\centering
+\includegraphics[width=0.85\textwidth]{temp_trend.png}
+\begin{itemize}
+  \item Bearing temperature: flat ${\approx}42\,^\circ$C when healthy $\rightarrow$
+        \alert{${>}100\,^\circ$C at failure}; ambient stays flat
+  \item mean / std / slope per channel = degradation evidence at almost zero compute cost
+\end{itemize}
+\end{frame}
+
+% ---------- 9 ----------
+\begin{frame}{Leakage-Aware Evaluation Protocol}
+\begin{columns}
+\column{0.52\textwidth}
+\textbf{Two-phase training} (following the reference methodology)
+\begin{enumerate}
+  \item \textbf{Phase A}: file-wise \emph{stratified} 60/20/20 --- balanced supervision
+  \item \textbf{Phase B}: \emph{temporal} fine-tune --- train $[0,60)$, val $[60,70)$,
+        test $[70,100]\%$ TTF
+\end{enumerate}
+\vspace{1mm}
+\small Phase B from scratch is impossible: its training slice is 100\% Healthy.
+\column{0.45\textwidth}
+\begin{alertblock}{Methodological finding}
+Aggregating ${\approx}155$ correlated windows/file saturates file-level accuracy to
+100\% for \emph{every} deep model --- masking real differences. We therefore report
+\textbf{window-level} metrics as the primary signal.
+\end{alertblock}
+\end{columns}
+\end{frame}
+
+% ---------- 10 ----------
+\begin{frame}{Main Results --- Temporal Test $[70,100]\%$ TTF (unseen late life)}
+\begin{table}
+\begin{tabular}{lcccc}
+\toprule
+Method & Window Acc & Macro-F1 & Degrading F1 & Fault F1 \\
+\midrule
+SVM (8-D handcrafted) & 0.8002 & 0.7793 & 0.8691 & 0.6895 \\
+Vibration-only CNN & 0.9715 & 0.9692 & 0.9783 & 0.9601 \\
+\textbf{Proposed multi-modal} & \textbf{0.9825} & \textbf{0.9809} & 0.9868 & \textbf{0.9751} \\
+Multi-modal, no FIR & 0.9833 & 0.9821 & 0.9874 & 0.9768 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\vspace{2mm}
+\begin{itemize}
+  \item[\checkmark] \textbf{RQ3}: deep $\gg$ classical SVM ($+0.20$ Macro-F1)
+  \item[\checkmark] \textbf{RQ2}: temperature fusion $+1.1$ pts accuracy, Fault F1 $0.9601 \rightarrow 0.9751$
+  \item[\checkmark] \textbf{RQ4}: trained on early life only $\rightarrow$ $98\%$ on unseen late life
+\end{itemize}
+\end{frame}
+
+% ---------- 11 ----------
+\begin{frame}{Ablation: FIR Filtering --- an Honest Negative Result (RQ1)}
+\begin{columns}
+\column{0.5\textwidth}
+\begin{table}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & with FIR & \textbf{no FIR} \\
+\midrule
+Stratified Macro-F1 & 0.9577 & \textbf{0.9660} \\
+Temporal Macro-F1 & 0.9809 & \textbf{0.9821} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\centering \small (differences $\le 0.01$, within single-seed noise)
+\column{0.47\textwidth}
+\textbf{Why? (H1 rejected)}
+\begin{itemize}
+  \item Per-frequency normalization z-scores \emph{every frequency row} of the spectrogram
+  \item A quasi-stationary shaft line $\rightarrow$ near-constant row $\rightarrow$
+        already flattened
+  \item The explicit high-pass stage is \alert{redundant}
+\end{itemize}
+\begin{block}{Lesson}
+Normalization inside the feature pipeline can subsume classical pre-filtering ---
+only an ablation reveals it.
+\end{block}
+\end{columns}
+\end{frame}
+
+% ---------- 12 ----------
+\begin{frame}{Error Analysis: Errors Live at the Stage Boundaries}
+\centering
+\includegraphics[width=0.8\textwidth]{error_analysis.png}
+\begin{itemize}
+  \item Only \textbf{199 / 19{,}995} windows misclassified (1.0\%)
+  \item \textbf{65\% of error mass} within ${\pm}5\%$ TTF of a boundary
+        (${\approx}8\times$ concentration) --- threshold labels are proxies,
+        degradation is gradual
+\end{itemize}
+\end{frame}
+
+% ---------- 13 ----------
+\begin{frame}{Conclusion \& Future Work}
+\textbf{Conclusions}
+\begin{itemize}
+  \item Multi-modal FIR+STFT+temperature late fusion reaches \textbf{0.9825 / 0.9809}
+        (Acc / Macro-F1) on unseen late-life data --- deployable-quality staging on a
+        4\,GB laptop GPU
+  \item Temperature fusion and deep features are confirmed contributors;
+        FIR pre-filtering is not (subsumed by normalization)
+  \item Leakage-aware evaluation + window-level reporting matter as much as the model
+\end{itemize}
+\vspace{2mm}
+\textbf{Future work}: multi-run validation, learned stage boundaries, sequence-aware
+models for the Healthy--Degrading transition, significance tests over repeated seeds.
+\vspace{3mm}
+\begin{center}
+\small Fully reproducible: \texttt{python run.py run-all} regenerates every number and
+figure. \end{center}
+\end{frame}
+
+% ---------- 14 ----------
+\begin{frame}
+\centering
+{\Huge Thank you!}\\[6mm]
+{\Large Questions?}\\[8mm]
+\small Group 4 --- Huynh Ke Tu \'\ Truong Long \'\ Nguyen Tran Quoc Tinh \'\ Tran Tien Cuong\\
+FPT School of Business and Technology (FSB)
+\end{frame}
+
+\end{document}
