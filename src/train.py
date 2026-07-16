@@ -75,14 +75,27 @@ def collect_predictions(model, loader, device, modality='multimodal'):
     return (np.concatenate(all_logits), np.concatenate(all_labels), np.concatenate(all_file_ids))
 
 
-def aggregate_file_wise(logits, labels, file_ids, aggregation='mean_logits'):
-    """Aggregate window-level logits/labels to one prediction per source file."""
+def aggregate_file_wise(logits, labels, file_ids, aggregation='mean_logits', max_windows_per_file=None):
+    """
+    Aggregate window-level logits/labels to one prediction per source file.
+    A 1.0s/50%-overlap window scheme yields ~150 highly-correlated windows per
+    file; averaging over all of them saturates file-level accuracy to a
+    ceiling that erases genuine model differences (verified empirically: ~98%
+    window-level accuracy still aggregates to 100% file accuracy over 150
+    windows). Following the reference paper ("temporal validation uses at
+    most 50 windows per file"), max_windows_per_file deterministically
+    subsamples each file down to that many windows before aggregating, so
+    file-level metrics stay informative.
+    """
     unique_files = np.unique(file_ids)
     y_true, y_pred = [], []
     for fid in unique_files:
-        mask = file_ids == fid
-        file_logits = logits[mask]
-        file_label = labels[mask][0]  # constant within a file
+        idxs = np.flatnonzero(file_ids == fid)
+        if max_windows_per_file is not None and len(idxs) > max_windows_per_file:
+            rng = np.random.RandomState(int(fid))  # deterministic per file, reproducible
+            idxs = rng.choice(idxs, size=max_windows_per_file, replace=False)
+        file_logits = logits[idxs]
+        file_label = labels[idxs][0]  # constant within a file
         if aggregation == 'mean_logits':
             pred = int(np.argmax(file_logits.mean(axis=0)))
         elif aggregation == 'majority_vote':
@@ -97,16 +110,30 @@ def aggregate_file_wise(logits, labels, file_ids, aggregation='mean_logits'):
 
 
 def evaluate_model(model, loader, device, modality='multimodal', aggregation='mean_logits',
-                    class_names=CLASS_NAMES):
+                    class_names=CLASS_NAMES, max_windows_per_file=50):
     """
-    Evaluate the model using file-wise aggregation ('mean_logits' or 'majority_vote').
+    Evaluate the model using file-wise aggregation ('mean_logits' or
+    'majority_vote'), capped at `max_windows_per_file` windows per file (see
+    aggregate_file_wise). Also reports raw window-level metrics (no
+    aggregation at all) under 'window' - on this dataset even a 50-window cap
+    still saturates file-level accuracy to ~100% for all deep-model variants
+    (verified empirically), so window-level Macro-F1/per-class F1 is the
+    signal that actually differentiates baseline/proposed/ablation models.
     """
+    empty = {'accuracy': None, 'macro_f1_present': None, 'present_classes': [],
+              'per_class': {}, 'confusion_matrix': [[0] * len(class_names)] * len(class_names)}
     logits, labels, file_ids = collect_predictions(model, loader, device, modality)
     if len(labels) == 0:
-        return {'accuracy': None, 'macro_f1_present': None, 'present_classes': [],
-                'per_class': {}, 'confusion_matrix': [[0] * len(class_names)] * len(class_names)}
-    y_true, y_pred = aggregate_file_wise(logits, labels, file_ids, aggregation)
-    return compute_metrics(y_true, y_pred, class_names)
+        return {**empty, 'window_accuracy': None, 'window': empty}
+
+    window_preds = logits.argmax(axis=1)
+    window_metrics = compute_metrics(labels, window_preds, class_names)
+
+    y_true, y_pred = aggregate_file_wise(logits, labels, file_ids, aggregation, max_windows_per_file)
+    metrics = compute_metrics(y_true, y_pred, class_names)
+    metrics['window_accuracy'] = window_metrics['accuracy']
+    metrics['window'] = window_metrics
+    return metrics
 
 
 def train_model(model, train_loader, val_loader, config, device, checkpoint_path, phase_name=''):
@@ -134,7 +161,10 @@ def train_model(model, train_loader, val_loader, config, device, checkpoint_path
         val_losses.append(val_loss)
 
         val_metrics = evaluate_model(model, val_loader, device, modality, aggregation='mean_logits')
-        val_macro_f1 = val_metrics['macro_f1_present'] or 0.0
+        # File-level macro-F1 saturates to ~1.0 almost immediately on this dataset (many
+        # correlated windows/file), which makes it useless for picking the best epoch -
+        # window-level macro-F1 is the more sensitive signal against overfitting.
+        val_macro_f1 = val_metrics['window']['macro_f1_present'] or 0.0
 
         if scheduler is not None:
             scheduler.step()
@@ -287,16 +317,23 @@ def evaluate_trained_model(config, cache_dir, output_dir, device=None):
     return results
 
 
-def _svm_eval(clf, scaler, X, y, file_ids, run_dir, plot_name):
+def _svm_eval(clf, scaler, X, y, file_ids, run_dir, plot_name, max_windows_per_file=50):
     X_s = scaler.transform(X)
     window_preds = clf.predict(X_s)
+    window_metrics = compute_metrics(y, window_preds, CLASS_NAMES)
+
     y_true, y_pred = [], []
     for fid in np.unique(file_ids):
-        mask = file_ids == fid
-        counts = np.bincount(window_preds[mask], minlength=len(CLASS_NAMES))
+        idxs = np.flatnonzero(file_ids == fid)
+        if max_windows_per_file is not None and len(idxs) > max_windows_per_file:
+            rng = np.random.RandomState(int(fid))
+            idxs = rng.choice(idxs, size=max_windows_per_file, replace=False)
+        counts = np.bincount(window_preds[idxs], minlength=len(CLASS_NAMES))
         y_pred.append(int(np.argmax(counts)))
-        y_true.append(int(y[mask][0]))
+        y_true.append(int(y[idxs][0]))
     metrics = compute_metrics(y_true, y_pred, CLASS_NAMES)
+    metrics['window_accuracy'] = window_metrics['accuracy']
+    metrics['window'] = window_metrics
     plot_confusion_matrix(metrics['confusion_matrix'], CLASS_NAMES, os.path.join(run_dir, plot_name))
     return metrics
 

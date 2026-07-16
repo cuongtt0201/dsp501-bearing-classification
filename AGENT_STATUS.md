@@ -20,14 +20,39 @@ context from scratch.
   `Antigravity (Gemini 3.5 Flash)`.
 
 ## Current State
-- **Phase**: Full pipeline implemented, dry-run-verified, real 129-file cache built and
-  VERIFIED CORRECT (see below). **Real training is currently running in the
-  background** (`python run.py run-all`, no `--dry-run`) — started 2026-07-16, PID
-  tracked by the harness as background task `bsnlvxaa6`, log at
-  `/tmp/claude-1000/-home-cuongtt-finalproject/8627e5bb-b32f-4047-bd06-97382e1d3cdf/scratchpad/run_all.log`
-  (that tmp path is session-specific to this Claude Code run — if you're a different
-  agent/session picking this up, that log may be gone; check `reports/` for progress
-  instead, see below).
+- **Phase**: First full training run completed, but its results revealed a real
+  evaluation-methodology bug (see "IMPORTANT" note below). Fixed the bug in
+  `src/train.py`/`src/report.py` and got user sign-off to **retrain all 3 deep
+  configs a second time** with the fix applied — that retrain is running now in the
+  background (`python run.py run-all`), started 2026-07-16, background task
+  `b7te7jh7y`, log at
+  `/tmp/claude-1000/-home-cuongtt-finalproject/8627e5bb-b32f-4047-bd06-97382e1d3cdf/scratchpad/run_all_v2.log`
+  (session-specific tmp path — check `reports/RESULTS.md` timestamp / `git log`
+  instead if picking this up from a different session).
+- **IMPORTANT — read before trusting any `reports/` numbers you find**: the first
+  training run produced literal 1.0000 accuracy/Macro-F1 for ALL 3 deep configs on
+  EVERY split, with zero differentiation between vibration-only/multi-modal/no-FIR —
+  a red flag for a 3-way ablation comparison. Diagnosed cause: file-wise mean-logit
+  aggregation over ~155 highly-correlated windows/file (1.0s window, 50% overlap)
+  saturates file-level accuracy to a ceiling that erases real (and genuinely
+  differentiating) per-window model differences of only ~97-99% window accuracy.
+  Confirmed by measuring window-level (unaggregated) accuracy directly: ~97-98%,
+  clearly differentiated between models (proposed_multimodal > baseline_vib_only >
+  ablation_no_fir, consistently, matching the expected narrative). Capping
+  aggregation at 50 windows/file (the paper's own cap) was NOT enough to break the
+  ceiling on this dataset — window-level accuracy is just genuinely high enough that
+  even 50 correlated samples reliably vote correctly. Fix: `evaluate_model` now
+  returns BOTH file-level (kept for methodological completeness/paper-style
+  reporting) AND window-level metrics (`metrics['window']`, the informative,
+  non-saturated one) — see `src/report.py` for how both are surfaced in
+  `RESULTS.md`. Also fixed `train_model`'s per-epoch checkpoint-selection to use
+  window-level Macro-F1 instead of file-level (which was saturating almost
+  immediately during training too, making "best epoch" selection nearly arbitrary
+  among heavily-overfit late epochs) — **this is the actual reason for the retrain**,
+  since the first run's checkpoints were picked under the old, less-meaningful
+  criterion. If you see a `reports/RESULTS.md` with literal 1.0000 everywhere and
+  no differentiation between the 3 deep configs, that's the STALE pre-fix version —
+  don't trust it, wait for/regenerate the retrain's results instead.
 - **Environment**: venv at `env/` with PyTorch 2.13+cu126, verified on RTX 3050 Ti
   (4GB VRAM). Measured 1 real epoch (stratified train, 11935 windows, batch=32):
   **8.8s/epoch, only 138MB peak GPU memory** — tons of headroom, no OOM risk.
