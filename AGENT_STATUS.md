@@ -20,24 +20,33 @@ context from scratch.
   `Antigravity (Gemini 3.5 Flash)`.
 
 ## Current State
-- **Phase**: Full pipeline implemented AND dry-run-verified end to end (`run.py
-  run-all --dry-run` completes cleanly: cache build, SVM baseline, all 3 deep configs
-  through both training phases, `reports_dryrun/RESULTS.md` generated). About to build
-  the full 129-file cache and launch real training.
-- **Environment**: venv at `env/` with PyTorch 2.13+cu126 installed and verified
-  working on the RTX 3050 Ti (4GB VRAM, CUDA 12.8 driver).
-- **Data**: `Vibration_Bearing_RuntoFailure.zip` extracted to `data/raw/` (129 CSVs,
-  18GB). Full cache (`data/cache/`) **not yet built** — only the 6-file dry-run cache
-  (`data/cache_dryrun/`, gitignored) exists so far. Dry-run cache-build timing: ~9.6s
-  for 6 files with 4 workers → full 129-file build estimated **~2-3 minutes** (much
-  faster than the original 10-20 min estimate; this machine's disk/CPU are fast).
-- **Code**: all `src/*.py` modules implemented and dry-run-verified (not just
-  smoke-tested in isolation anymore — the actual CLI commands run clean).
-  `configs/*.yaml` (4 files). `run.py` subcommands `extract`, `build-cache`, `train`,
-  `evaluate`, `run-all` (all with `--dry-run`) all individually exercised and working.
-- **Next immediate step**: `python run.py build-cache --workers 8` (or similar) for the
-  full 129-file cache, then `python run.py run-all` (or per-config `train`) for real
-  training.
+- **Phase**: Full pipeline implemented, dry-run-verified, real 129-file cache built and
+  VERIFIED CORRECT (see below). **Real training is currently running in the
+  background** (`python run.py run-all`, no `--dry-run`) — started 2026-07-16, PID
+  tracked by the harness as background task `bsnlvxaa6`, log at
+  `/tmp/claude-1000/-home-cuongtt-finalproject/8627e5bb-b32f-4047-bd06-97382e1d3cdf/scratchpad/run_all.log`
+  (that tmp path is session-specific to this Claude Code run — if you're a different
+  agent/session picking this up, that log may be gone; check `reports/` for progress
+  instead, see below).
+- **Environment**: venv at `env/` with PyTorch 2.13+cu126, verified on RTX 3050 Ti
+  (4GB VRAM). Measured 1 real epoch (stratified train, 11935 windows, batch=32):
+  **8.8s/epoch, only 138MB peak GPU memory** — tons of headroom, no OOM risk.
+- **Data**: `data/raw/` has all 129 CSVs (18GB). `data/cache/` (the real, non-dry-run
+  cache) is built and verified: 19,995 windows total, label distribution Healthy=11935
+  (77 files) / Degrading=6045 (39 files) / Fault=2015 (13 files), no NaNs. Split
+  sanity-checked: stratified train/val/test = 77/26/26 files with all 3 classes in
+  each; temporal train=77 files (100% Healthy, as expected), val=13 files (100%
+  Degrading), test=39 files (Degrading+Fault) — confirms the "temporal train is
+  single-class, Phase B must init from Phase A" reasoning below is correct for the
+  real data, not just a dry-run quirk. Cache is 7.7GB, built in 95s with 10 workers.
+- **Code**: all `src/*.py` modules implemented and dry-run-verified.
+- **Estimated training time**: ~9s/epoch on Phase A's train set → Phase A (80 epochs)
+  ≈20min, Phase B (60 epochs, smaller val) ≈12min, plus final evals ≈2min → **~34min
+  per deep config × 3 configs ≈ 1.5-2 hours total** (SVM baseline is seconds).
+- **Next immediate step**: wait for the background training to finish, then check
+  `reports/RESULTS.md` and `reports/*/metrics.json` for sanity (multi-modal should beat
+  vibration-only should beat SVM, especially on the temporal/late-life slices per the
+  paper's pattern), then update this file with final results.
 
 ## Implementation notes future sessions should know
 - **SVM baseline is trained ONCE, on the stratified train split only**, then evaluated
@@ -97,6 +106,28 @@ context from scratch.
     `train --config <yaml> [--dry-run]`, `evaluate --config <yaml>`, `run-all`.
 
 ## Log (newest first)
+
+### 2026-07-16 — Claude Code (Sonnet 5), training launched
+- Built the full 129-file cache (`data/cache/`, 19,995 windows, 7.7GB, 95s with 10
+  parallel workers) and hand-verified it (label/split distributions match the
+  theoretical file-count math exactly, no NaNs — see Current State above).
+- Timed one real training epoch on the actual stratified train set: 8.8s/epoch, 138MB
+  peak GPU memory. Extrapolated total training time to ~1.5-2 hours for all 3 deep
+  configs + SVM.
+- Launched `python run.py run-all` (real training, no `--dry-run`) in the background.
+  This runs: SVM baseline, then `baseline_vib_only` → `proposed_multimodal` →
+  `ablation_no_fir`, each through Phase A (stratified, 80 epochs) + Phase B (temporal
+  fine-tune, 60 epochs) + full evaluation suite, finishing with
+  `reports/RESULTS.md`.
+- **If you're picking this up because the previous session ran out of quota**: check
+  whether the background process is still running (`ps aux | grep run.py`) or has
+  finished (`ls reports/` — `RESULTS.md` present = done). If it died partway, individual
+  configs can be resumed/retried standalone via `python run.py train --config
+  configs/<name>.yaml` (SVM) since each config's `train_two_phase` is independent and
+  idempotent (overwrites its own `reports/<run_name>/`).
+- **Next**: once training completes, sanity-check `reports/RESULTS.md`, commit
+  `reports/` (small — json + png only, checkpoints are gitignored), and consider the
+  DSP501 deliverable essentially done pending final write-up.
 
 ### 2026-07-16 — Claude Code (Sonnet 5), continued
 - User granted full permission to run anything on this WSL2 machine and asked for this
