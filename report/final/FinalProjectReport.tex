@@ -1,0 +1,290 @@
+% DSP501 Final Assignment Report — merged into the official course template
+% (preamble + author block from the course's Overleaf template; content sections follow
+% the 15-section structure required by DSP501_Final_Assignment_Requirements).
+% To use: replace the .tex in your Overleaf copy with this file and add refs.bib.
+% Sections marked %TODO-RESULTS need final numbers from reports/RESULTS.md.
+
+\documentclass[conference, onecolumn]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{flushend}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Three-Stage Bearing Health Classification in a Run-to-Failure Setting Using
+Window-Based FIR Filters, STFT, and Temperature Trends\\
+{\normalsize DSP501 Final Assignment Report}
+}
+
+\author{
+% TODO: fill real teammate names, student IDs and emails, keep the template's format:
+1\textsuperscript{st} Cuong Tran, 2\textsuperscript{nd} Student Name, 3\textsuperscript{rd} Student Name\\
+FPT University, Ho Chi Minh Campus, Vietnam\\
+\{Student1, Student2, Student3\}@fpt.edu.vn}
+\maketitle
+
+\begin{abstract}
+Bearing failures are a leading cause of unplanned downtime in rotating machinery, and
+recognizing the intermediate \emph{degrading} stage---not only outright failure---is what
+makes condition-based maintenance actionable. This work develops a multi-modal
+DSP\,+\,AI pipeline that classifies three bearing health stages (Healthy, Degrading,
+Fault) from two-axis vibration and two-channel temperature signals recorded in a
+run-to-failure experiment. Vibration windows are pre-filtered with a window-based FIR
+high-pass filter, transformed into log-magnitude STFT spectrograms with per-frequency
+normalization, and encoded by a compact residual CNN; a 6-D temperature trend
+descriptor is fused via a late-fusion head. Evaluation follows a leakage-aware protocol:
+file-wise stratified training for development, then temporal fine-tuning aligned with
+normalized time-to-failure (train $[0,60)\%$, validation $[60,70)\%$, test $[70,100]\%$).
+Against a classical SVM on eight handcrafted vibration features and a vibration-only CNN,
+the proposed model achieves the strongest window-level Macro-F1 under both protocols,
+and ablations isolate the contributions of FIR pre-filtering and the temperature branch.
+%TODO-RESULTS: insert final headline numbers.
+\end{abstract}
+
+\section{Introduction}
+Rolling-element bearings are among the most failure-prone components of rotating
+machinery. Condition-based maintenance replaces fixed service intervals with
+sensor-driven decisions, but its value depends on recognizing degradation \emph{early}:
+by the time a fault signature is unmistakable, secondary damage may already be done.
+This project integrates digital signal processing (DSP) with deep learning to classify
+bearing health into three stages---Healthy, Degrading, Fault---directly from raw
+vibration and temperature measurements collected over a complete run-to-failure
+experiment. Two practical constraints shape the design. First, the pipeline must be
+compute-efficient enough for a commodity GPU (a 4\,GB laptop GPU is used throughout).
+Second, evaluation must reflect deployment reality: a monitoring system never sees the
+future of the machine it watches, so we adopt a chronology-respecting temporal protocol
+in addition to a conventional stratified split.
+
+\section{Research Problem}
+Most published bearing-diagnosis models are evaluated with random window-level splits.
+Because adjacent windows of the same recording are nearly identical, such splits leak
+information between training and test sets and inflate reported accuracy. Furthermore,
+the majority of works use vibration alone, although temperature carries complementary,
+slowly-varying evidence of friction growth in late life. The problem addressed here is
+therefore: \emph{robust three-stage bearing health classification under a leakage-aware,
+run-to-failure evaluation setting, using vibration and temperature signals jointly}.
+
+\section{Research Objectives}
+\begin{itemize}
+  \item \textbf{O1.} Develop a compute-efficient multi-modal DSP+AI pipeline that fuses
+  FIR-filtered vibration STFT spectrograms with compact temperature trend descriptors
+  for three-stage bearing health classification.
+  \item \textbf{O2.} Quantify, through controlled baseline comparisons and ablations
+  under a leakage-aware temporal protocol, the contribution of each pipeline component
+  (FIR pre-filtering, temperature branch, deep feature learning).
+\end{itemize}
+
+\section{Research Questions}
+\begin{itemize}
+  \item \textbf{RQ1.} Does window-based FIR high-pass pre-filtering of the vibration
+  signal improve downstream classification compared to STFT spectrograms computed from
+  the raw signal?
+  \item \textbf{RQ2.} Does fusing compact temperature trend descriptors with vibration
+  spectrogram features improve stage classification---particularly late-life (Fault)
+  recognition---over a vibration-only model?
+  \item \textbf{RQ3.} Does the proposed deep multi-modal model outperform a classical
+  approach using handcrafted vibration features (RMS, kurtosis, skewness, crest factor)
+  with an SVM?
+  \item \textbf{RQ4.} Can a model trained only on earlier-life data ($\le 60\%$ of
+  normalized lifetime) generalize to unseen later-life conditions ($70$--$100\%$ TTF)
+  under a chronology-respecting temporal split?
+\end{itemize}
+
+\noindent\textbf{Hypotheses.}
+\textbf{H1:} FIR high-pass filtering (50\,Hz cutoff) improves classification by
+suppressing shaft-frequency content that is uninformative for degradation staging.
+\textbf{H2:} The multi-modal model achieves higher Fault-class F1 than the
+vibration-only model on late-life slices, because bearing temperature trends become
+increasingly discriminative as friction rises near end-of-life.
+\textbf{H3:} The deep multi-modal model outperforms the handcrafted-feature SVM on
+Macro-F1 under both protocols, with the larger margin under the temporal protocol.
+
+\section{Literature Review}
+Deep learning on time--frequency representations is now the dominant approach to bearing
+fault diagnosis; recent surveys\cite{aip2025review,measurement2023review} document the
+shift from handcrafted spectral features toward CNN, recurrent and attention
+architectures operating on spectrograms, while cataloguing persistent challenges:
+class imbalance, cross-condition generalization, and unrealistic evaluation splits.
+A second thread argues that single-sensor pipelines hit a robustness ceiling and that
+multi-sensor fusion---at data, feature, or decision level---improves reliability
+\cite{huo2022,gao2024,xiao2025}. Closest to this work, Li et al.\cite{li2025} fuse
+vibration and temperature specifically for bearing degradation identification.
+On methodology, Kaufman et al.\cite{kaufman2012} formalize leakage in data mining and
+Bergmeir \& Ben\'itez\cite{bergmeir2012} show why time series demand chronology-aware
+validation---concerns directly applicable to overlapped-window bearing data. The dataset
+used here was published by Jung et al.\cite{jung2024}, and the overall pipeline design
+follows the methodology of Truong \& Nguyen\cite{truong2026}.
+%TODO: add >=3 conference papers after verification (see docs/literature_matrix.md).
+
+\begin{table}[htbp]
+\centering
+\caption{Literature matrix (abridged; full version in the appendix).}
+\label{tab:litmatrix}
+\small
+\begin{tabular}{p{2.6cm}p{2.6cm}p{2.2cm}p{2.4cm}p{4.2cm}}
+\toprule
+Paper & DSP technique & AI model & Dataset & Key findings / limitations \\
+\midrule
+Jung et al., 2024\cite{jung2024} & Multi-sensor acquisition & --- & This dataset & Provides run-to-failure data; single run only \\
+Huo et al., 2022\cite{huo2022} & Multi-sensor fusion & Fusion network & Rotating machinery & Fusion improves reliability; added complexity \\
+Gao et al., 2024\cite{gao2024} & Multi-source signals & Domain-fusion net & Variable conditions & Fusion aids cross-condition generalization \\
+Xiao et al., 2025\cite{xiao2025} & Multi-level fusion & Fusion framework & Rotating machinery & Multi-level $>$ single-level fusion \\
+Li et al., 2025\cite{li2025} & Vibration+temperature & Adaptive model & Bearing degradation & Closest prior work to ours \\
+%TODO: surveys + conference papers rows after verification
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Research Gap}
+Across the reviewed literature, three properties rarely co-occur: (i) multi-modal
+vibration--temperature fusion, (ii) \emph{leakage-aware}, TTF-aligned temporal
+evaluation on run-to-failure data, and (iii) explicit reporting for late-life slices
+where some classes are absent (present-class metrics). Works that fuse sensors are
+typically evaluated with random splits; works with careful temporal protocols are
+typically vibration-only. Moreover, the effect of classical pre-filtering (FIR
+high-pass) ahead of STFT-CNN pipelines is seldom isolated experimentally.
+
+\section{Expected Research Contributions}
+The project is expected to contribute by (1) \emph{proposing} a compute-efficient
+FIR+STFT+temperature late-fusion pipeline for three-stage bearing health
+classification; (2) \emph{comparing} it against classical (SVM on handcrafted
+features) and vibration-only deep baselines under both stratified and leakage-aware
+temporal protocols; (3) \emph{quantifying} component contributions through FIR and
+temperature-branch ablations; and (4) \emph{providing} a fully reproducible research
+package (code, configurations, fixed seeds, trained checkpoints).
+
+\section{Methodology}
+\subsection{Research framework}
+The pipeline follows the standard DSP--AI workflow:
+\emph{Signal input} $\rightarrow$ \emph{Preprocessing (DSP)} $\rightarrow$
+\emph{Feature extraction} $\rightarrow$ \emph{AI model} $\rightarrow$
+\emph{Stage classification}, evaluated against the research questions.
+
+% TODO: replace Block_diagram.png with your own pipeline diagram (draw.io), keeping the
+% template's figure environment:
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=4.8 in]{Block_diagram.png}}
+\caption{Block diagram of the proposed multi-modal pipeline.}
+\label{fig_1}
+\end{figure}
+
+\subsection{Dataset}
+The run-to-failure ball-bearing dataset of Jung et al.\cite{jung2024} is used: 129 CSV
+recordings, each 78.125\,s at $f_s = 25.6$\,kHz with four synchronized channels
+(vibration $x$/$y$ in g; bearing and atmospheric temperature in $^\circ$C;
+$\approx 2{\times}10^6$ samples per file). Files are ordered chronologically; normalized
+time-to-failure is $\mathrm{TTF}\% = i/128$ for file index $i$. Stages are defined on
+normalized lifetime: Healthy $[0,0.60)$, Degrading $[0.60,0.90)$, Fault $[0.90,1.00]$,
+yielding 77/39/13 files per class---a realistic class imbalance.
+
+\subsection{DSP preprocessing (three techniques)}
+\textbf{(1) Window-based FIR high-pass filtering.} Each 1.0\,s window (25{,}600
+samples, 50\% overlap; $\approx$20k windows total) is sanitized
+(NaN/Inf $\rightarrow$ 0), z-scored per channel, and filtered with a 101-tap Hamming
+window FIR high-pass filter, cutoff 50\,Hz, designed with \texttt{scipy.signal.firwin}.
+The cutoff suppresses shaft-rotation content ($\approx$30\,Hz) while preserving
+bearing-defect frequency bands.
+\textbf{(2) STFT log-spectrograms.} Filtered windows are transformed with a Hann-window
+STFT ($n_{\mathrm{fft}}{=}2048$, hop 512), log-scaled, bilinearly resized to
+$160{\times}160$, and normalized \emph{per frequency row across time} to stabilize
+spectral brightness; the two vibration axes are stacked as a 2-channel image.
+\textbf{(3) Statistical feature extraction.} For each window and each temperature
+channel, the mean, standard deviation, and linear-regression slope are computed,
+producing a 6-D descriptor; temperatures are deliberately \emph{not} z-scored, because
+absolute level and trend are the informative quantities.
+
+\subsection{AI model design}
+A compact late-fusion architecture (1.2M parameters) is used. The vibration branch is a
+ResNet-style 2-D CNN\cite{he2016}: a strided convolutional stem followed by three
+residual blocks (32$\rightarrow$64$\rightarrow$128$\rightarrow$256 channels, stride 2
+each) and global average pooling, yielding a 256-D embedding. The temperature branch
+projects the 6-D descriptor to 32-D (linear + ReLU). The concatenated 288-D vector feeds
+a linear classifier over the three stages. The same code path with the temperature
+branch disabled realizes the vibration-only baseline, guaranteeing architectural parity
+in the ablation.
+
+\subsection{Training protocol}
+Training is two-phase, following \cite{truong2026}: \textbf{Phase A} (development)
+trains from scratch on a file-wise stratified 60/20/20 split (AdamW, lr $2{\times}10^{-4}$,
+weight decay $10^{-3}$, 80 epochs); \textbf{Phase B} fine-tunes the Phase-A checkpoint
+on the temporal split (AdamW, lr $3{\times}10^{-5}$, weight decay $10^{-2}$, 60 epochs,
+cosine schedule). Phase B cannot be trained from scratch: the temporal training slice
+$[0,60)\%$ TTF contains only Healthy-labeled files. Mixed precision is used throughout;
+seed 42; single NVIDIA RTX 3050 Ti (4\,GB).
+
+\section{Experimental Design}
+\textbf{Independent variables:} input modality (multi-modal / vibration-only /
+handcrafted+SVM), FIR pre-filtering (on/off), split protocol (stratified / temporal).
+\textbf{Dependent variables:} Accuracy and per-class Precision/Recall/F1 and Macro-F1,
+reported at window level and file level.
+\textbf{Protocol:} stratified file-wise 60/20/20 for development; leakage-aware temporal
+split (train $[0,60)$, val $[60,70)$, test $[70,100]\%$ TTF) for deployment-oriented
+testing; additional late-life slices ($[70,90]$, $[85,100]$, $[90,100]\%$) with
+Macro-F1 computed over \emph{present classes only}. File-level predictions aggregate at
+most 50 windows per file by mean-logit (majority vote for the full-range evaluation).
+\textbf{Baselines:} (B1) SVM (RBF) on 8 handcrafted features---RMS, kurtosis, skewness,
+crest factor per axis---trained on the stratified training split; (B2) vibration-only
+CNN. \textbf{Ablations:} no-FIR variant (RQ1) and no-temperature variant $=$ B2 (RQ2).
+\textbf{Controls:} identical architecture, schedule, seed and data pipeline across deep
+variants; only the component under test differs.
+
+\section{Experimental Results}
+%TODO-RESULTS: fill from reports/RESULTS.md after the final training run:
+% - Table: stratified test (window acc, window Macro-F1, file acc, file Macro-F1) x 4 methods
+% - Table: temporal test [70,100]% + sub-slices, present-class metrics
+% - Figures: confusion matrices (reports/<run>/temporal_test_cm.png), training curves
+% - State which RQs/hypotheses are supported and by what margin.
+\emph{Pending final training run.}
+
+\section{Error Analysis}
+%TODO-RESULTS: after final run - identify misclassified files/windows (which TTF% they
+% sit at), show they concentrate near stage boundaries (Healthy/Degrading ~60% and
+% Degrading/Fault ~90%), include an example spectrogram of a failure case, and discuss
+% why boundary windows are genuinely ambiguous (labels are threshold-based proxies).
+\emph{Pending final training run.}
+
+\section{Discussion}
+A noteworthy methodological finding emerged during evaluation. With 1.0\,s windows at
+50\% overlap, each file contributes $\approx$155 highly correlated windows; aggregating
+all of them (mean-logit or majority vote) saturates \emph{file-level} accuracy toward
+100\% for every deep variant, erasing genuine differences between models whose
+window-level accuracy differs measurably. Even the 50-window cap of \cite{truong2026}
+does not fully break this ceiling on our data. We therefore report window-level metrics
+alongside file-level ones and use window-level Macro-F1 for checkpoint selection. This
+illustrates a general lesson for run-to-failure studies: aggregation over correlated
+windows is itself a threat to measurement validity.
+%TODO-RESULTS: interpret final numbers vs H1-H3, link back to DSP theory (why FIR helps;
+% why temperature helps late-life), compare against the reference paper's reported range.
+
+\section{Threats to Validity}
+\textbf{Internal.} Overlapped windows within a file are correlated; random window-level
+splits would leak. Mitigated by file-wise splits, the temporal protocol, and the
+window-level reporting discussed above. Checkpoint selection uses the validation split
+only. \textbf{External.} The dataset covers a single bearing and a single
+run-to-failure trajectory; generalization to other bearings, loads, and machines is
+untested (single-run limitation shared with \cite{truong2026,jung2024}).
+\textbf{Construct.} Stage labels derive from fixed TTF thresholds (60\%/90\%), a proxy
+for true physical condition; boundary files are inherently ambiguous, which bounds
+achievable per-class metrics near transitions.
+
+\section{Conclusion}
+%TODO-RESULTS: 1 short paragraph - restate problem, method, headline numbers, and the
+% answers to RQ1-RQ4.
+\emph{Pending final training run.}
+
+\section{Future Work}
+Multi-run validation across several bearings and operating conditions; learned or
+physically-informed stage boundaries instead of fixed TTF thresholds; sequence-aware
+models (temporal context across windows) to sharpen the Healthy--Degrading transition;
+and statistical significance testing over repeated seeds.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}
