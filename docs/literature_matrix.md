@@ -19,18 +19,22 @@ Status legend: ✅ = verified (cited in the reference paper in this repo, full c
 | 8 | "Review on deep learning classifiers for faults diagnosis of rotating industrial machinery", *Service Oriented Computing and Applications* (2024) | **Survey** | — | (reviews classifiers) | Multiple | Alternative/backup survey if #6 or #7 is paywalled | 🔍 [link](https://link.springer.com/article/10.1007/s11761-024-00418-7) |
 | 9 | "Multimodal Bearing Fault Classification Under Variable Conditions: A 1D CNN with Transfer Learning" (2025), arXiv:2502.17524 | Preprint/possible conf. | 1D signal processing | 1D CNN + transfer learning | Bearing, variable conditions | Multimodal + transfer learning angle; verify venue before citing | 🔍 [link](https://arxiv.org/pdf/2502.17524) |
 
-## ⚠️ Gaps you still need to fill (matrix currently insufficient)
+## ✅ Update 2026-07-16: requirements met (verified programmatically via Crossref/Semantic Scholar/ADS)
 
-1. **Conference papers: 0/3.** Everything above is journal/survey/preprint. Search IEEE
-   Xplore / sciencedirect for 2021–2026 **conference** papers (e.g. IEEE PHM Conference,
-   ICPHM, IEEE SDPC, IECON) on bearing fault diagnosis with STFT/spectrogram + CNN.
-   Suggested queries: "STFT spectrogram CNN bearing fault diagnosis conference 2023",
-   "PHM conference bearing degradation stage classification".
-2. **Verify all 🔍 rows** — open each link, confirm year/venue/authors, fill in the real
-   author names and detailed findings columns.
-3. Aim for 10–12 total so losing 1–2 unverifiable ones still keeps you ≥8.
-4. Every row's "Key Findings / Limitations" should feed the **Research Gap** paragraph:
-   the recurring pattern to highlight is (a) most works use vibration only, (b) fusion
-   works rarely address *leakage-aware temporal evaluation* in run-to-failure settings,
-   (c) few report present-class metrics on late-life slices. Our project addresses
-   exactly that combination (+ the FIR pre-filtering ablation).
+The following were verified and added to `report/final/refs.bib` + the report's Table I:
+
+- **Survey #6 verified**: Zhao, Wang, Huang & Ma (2025), AIP Advances 15(2):020702. ✅
+- **Survey #7 verified**: Zhu, Lei, Qi, Chai, Mazur, An & Huang (2023), *Measurement*
+  206:112346, doi:10.1016/j.measurement.2022.112346. ✅
+- **3 conference papers added** (all IEEE, 2021–2026, verified via Crossref):
+  1. Yan, Xing & Xie (2023), "Research on Bearing Fault Diagnosis Based on SPWVD and
+     Grid Optimization CNN", *IEEE ICPECA 2023*, doi:10.1109/ICPECA56706.2023.10076015.
+  2. Zhou, Chen, Zhang, Chen, Hu & Zhang (2025), "Rolling bearing fault diagnosis based
+     on EMD-CNN-Transformer", *IEEE YAC 2025*, doi:10.1109/YAC66630.2025.11150136.
+  3. Gao, Wei, Chen, Ying & Gao (2022), "Bearing Fault Diagnosis Using One-Dimensional
+     Convolutional Neural Network", *ICCAS 2022*, doi:10.23919/ICCAS55662.2022.10003748.
+
+**Tally: 12 references** — 7 journal (5 topic + 2 survey) + 4 conference (3 new + Kaufman
+KDD'12 methodology) + 1 dataset/reference-paper. Meets ≥3 journal, ≥3 conference
+(2021–2026 window: yes for all new additions), ≥2 surveys. Row #9 (arXiv preprint) was
+dropped rather than verified — not needed for the count.

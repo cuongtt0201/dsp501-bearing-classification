@@ -121,6 +121,11 @@ fault diagnosis; recent surveys\cite{aip2025review,measurement2023review} docume
 shift from handcrafted spectral features toward CNN, recurrent and attention
 architectures operating on spectrograms, while cataloguing persistent challenges:
 class imbalance, cross-condition generalization, and unrealistic evaluation splits.
+Conference work explores many variants of this recipe: time--frequency images with
+optimized CNNs\cite{yan2023}, decomposition-based hybrids such as
+EMD--CNN--Transformer\cite{zhou2025}, and lightweight 1-D CNNs on raw
+vibration\cite{gao2022iccas}---but these are single-sensor pipelines evaluated on
+conventional fault-type benchmarks with random splits.
 A second thread argues that single-sensor pipelines hit a robustness ceiling and that
 multi-sensor fusion---at data, feature, or decision level---improves reliability
 \cite{huo2022,gao2024,xiao2025}. Closest to this work, Li et al.\cite{li2025} fuse
@@ -130,7 +135,6 @@ Bergmeir \& Ben\'itez\cite{bergmeir2012} show why time series demand chronology-
 validation---concerns directly applicable to overlapped-window bearing data. The dataset
 used here was published by Jung et al.\cite{jung2024}, and the overall pipeline design
 follows the methodology of Truong \& Nguyen\cite{truong2026}.
-%TODO: add >=3 conference papers after verification (see docs/literature_matrix.md).
 
 \begin{table}[htbp]
 \centering
@@ -146,7 +150,11 @@ Huo et al., 2022\cite{huo2022} & Multi-sensor fusion & Fusion network & Rotating
 Gao et al., 2024\cite{gao2024} & Multi-source signals & Domain-fusion net & Variable conditions & Fusion aids cross-condition generalization \\
 Xiao et al., 2025\cite{xiao2025} & Multi-level fusion & Fusion framework & Rotating machinery & Multi-level $>$ single-level fusion \\
 Li et al., 2025\cite{li2025} & Vib.+temp.\ fusion & Adaptive model & Bearing degradation & Closest prior work to ours \\
-%TODO: surveys + conference papers rows after verification
+Zhu et al., 2023\cite{measurement2023review} & (survey) & (survey: DL families) & Multiple & Cataloguing DL methods and open challenges \\
+Zhao et al., 2025\cite{aip2025review} & (survey) & (survey: CNN--Transformer) & Multiple & Advances and challenges in DL bearing diagnosis \\
+Yan et al., 2023\cite{yan2023} & SPWVD time--freq. & Grid-optimized CNN & Bearing benchmark & Vibration-only; random split \\
+Zhou et al., 2025\cite{zhou2025} & EMD decomposition & CNN--Transformer & Rolling bearing & Vibration-only; hybrid model \\
+Gao et al., 2022\cite{gao2022iccas} & Raw 1-D signal & 1-D CNN & Bearing benchmark & Lightweight; no fusion, random split \\
 \bottomrule
 \end{tabular}
 \end{table}
