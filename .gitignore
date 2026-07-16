@@ -1,0 +1,10 @@
+env/
+__pycache__/
+*.pyc
+data/raw/
+data/cache/
+*.zip
+checkpoints/
+*.pt
+*.pth
+.ipynb_checkpoints/
