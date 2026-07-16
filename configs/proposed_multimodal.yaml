@@ -1,0 +1,18 @@
+# Proposed model: multi-modal late-fusion (vibration STFT + temperature), with FIR pre-filtering.
+run_name: proposed_multimodal
+modality: multimodal
+use_fir: true
+batch_size: 32
+num_workers: 4
+
+stratified:
+  lr: 0.0002
+  weight_decay: 0.001
+  epochs: 80
+  schedule: null
+
+temporal:
+  lr: 0.00003
+  weight_decay: 0.01
+  epochs: 60
+  schedule: cosine

@@ -1,0 +1,6 @@
+# Baseline 1: classical SVM on 8-D handcrafted vibration features (RMS, kurtosis, skewness, crest
+# factor per axis). Trained separately for each split protocol by run.py (stratified and temporal).
+run_name: baseline_svm
+kernel: rbf
+C: 1.0
+gamma: scale

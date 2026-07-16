@@ -20,15 +20,46 @@ context from scratch.
   `Antigravity (Gemini 3.5 Flash)`.
 
 ## Current State
-- **Phase**: Implementation — writing `src/` modules per the approved build plan.
-- **Environment**: `requirements.txt` written; venv not yet created; PyTorch/deps not
-  yet installed. GPU = RTX 3050 Laptop, 4GB VRAM, CUDA 12.8 driver.
+- **Phase**: All code implemented and smoke-tested. About to extract the dataset and
+  dry-run the full pipeline before committing to full-scale training.
+- **Environment**: venv at `env/` with PyTorch 2.13+cu126 installed and verified
+  working on the RTX 3050 Ti (4GB VRAM, CUDA 12.8 driver, matmul + model forward pass
+  tested OK).
 - **Data**: `Vibration_Bearing_RuntoFailure.zip` (4.1GB, 129 CSV files, ~18.5GB
-  unzipped) not yet extracted. `data/`, `configs/`, `reports/` are empty.
-- **Code**: all `src/*.py` are still stubs (from the original skeleton). Nothing
-  implemented yet.
-- **Next immediate step**: create venv, install `requirements.txt`, then implement
-  `src/preprocessing.py`.
+  unzipped) **not yet extracted** — `data/raw/` doesn't exist yet. `configs/*.yaml`
+  (4 files) written. `data/cache/`, `reports/` still empty — cache hasn't been built.
+- **Code**: all `src/*.py` modules are fully implemented (no more stubs) and import
+  cleanly: `preprocessing.py`, `cache.py`, `dataset.py`, `models.py`, `train.py`,
+  `utils.py`, `report.py`, plus `run.py` CLI (`extract`, `build-cache`, `train`,
+  `evaluate`, `run-all`, all with `--dry-run`). Model forward pass verified on GPU
+  (1.2M params, ~57MB VRAM for a batch of 8 — comfortably fits in 4GB).
+- **Next immediate step**: `python run.py extract`, then `python run.py build-cache
+  --dry-run` and `python run.py train --config configs/<x>.yaml --dry-run` for each
+  config to validate the pipeline end-to-end, then build the full cache and launch
+  real training for all 4 configs.
+
+## Implementation notes future sessions should know
+- `src/cache.py` computes windows in **two passes**: a fast row-count pass (`wc`-style
+  line counting, no float parsing) to size the memmap arrays exactly, then a full
+  parse+STFT pass that writes directly into the preallocated `.npy` memmaps at each
+  file's offset. Supports `n_workers>1` (`ProcessPoolExecutor`) — each worker computes
+  one file's arrays and returns them to the main process, which does all memmap writes
+  single-threaded (safe, avoids concurrent-write bugs).
+- SVM 8-D features are computed from the **raw (sanitized but NOT z-scored)** vibration
+  window — z-scoring would flatten RMS to ~1 and destroy the amplitude information the
+  classical features depend on. CNN branch input IS z-scored (matches paper). Both are
+  cached (`svm.npy` vs `vib_fir.npy`/`vib_raw.npy`) from the same window in one pass.
+- Both `vib_fir.npy` (FIR-filtered) and `vib_raw.npy` (unfiltered) spectrograms are
+  cached for every window, so the FIR ablation (`ablation_no_fir.yaml`) doesn't need a
+  separate cache-build pass — `dataset.py`'s `use_fir` flag just picks which array.
+- `assign_stratified_split` in `cache.py` falls back to a non-stratified split on
+  `ValueError` (too few members in a class) — needed for the dry-run cache (only a
+  handful of files) to not crash; the real 129-file run always has enough per class.
+- Two-phase training lives in `train.py:train_two_phase` — Phase A (stratified) always
+  trains from a fresh random init; Phase B (temporal) always initializes from Phase A's
+  saved best checkpoint (`torch.load` into the same model object) before fine-tuning.
+  This is intentional per the paper — do not train Phase B from scratch, since the
+  temporal-split train set [0,60)% TTF is 100% Healthy-labeled files (see [[finalproject-overview]]-linked plan for why).
 
 ## Design decisions already locked in (see `implementation_plan.md` + full plan below)
 - Read the reference paper PDF in full — it specifies **two-phase training**
@@ -57,6 +88,26 @@ context from scratch.
     `train --config <yaml> [--dry-run]`, `evaluate --config <yaml>`, `run-all`.
 
 ## Log (newest first)
+
+### 2026-07-16 — Claude Code (Sonnet 5)
+- Set up `env/` venv, installed `requirements.txt` (PyTorch 2.13+cu126 + deps),
+  verified CUDA works on the RTX 3050 Ti.
+- Implemented all `src/` modules end to end: `preprocessing.py` (FIR filter, STFT
+  spectrogram + per-frequency norm, temp 6-D stats, SVM 8-D features), `cache.py`
+  (two-pass on-disk cache builder with optional multiprocessing), `dataset.py`
+  (`BearingDataset` + stratified/temporal/full-range/TTF-slice split helpers),
+  `models.py` (compact ResNet-style `VibrationEncoder` + `TemperatureProjector` +
+  `LateFusionClassifier`), `train.py` (two-phase training loop, file-wise
+  mean-logit/majority-vote evaluation with present-class Macro-F1, SVM baseline),
+  `utils.py` (metrics/plotting/seeding), `report.py` (Markdown results table).
+- Wrote all 4 `configs/*.yaml` and the `run.py` CLI (`extract`, `build-cache`,
+  `train`, `evaluate`, `run-all`, all with `--dry-run`).
+- Smoke-tested `preprocessing.py` functions and the model forward pass on GPU with
+  synthetic data — all shapes/values look correct (see notes above).
+- All modules import cleanly (`python -c "import src.*"` + `py_compile run.py`
+  both pass).
+- **Next**: extract the dataset zip, dry-run the full pipeline on a small file
+  subset, then build the full cache and run real training for all 4 configs.
 
 ### 2026-07-16 — Claude Code (Fable 5)
 - Explored the skeleton repo, read `implementation_plan.md`/`README.md`, extracted
