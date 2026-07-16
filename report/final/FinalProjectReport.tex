@@ -46,10 +46,15 @@ normalization, and encoded by a compact residual CNN; a 6-D temperature trend
 descriptor is fused via a late-fusion head. Evaluation follows a leakage-aware protocol:
 file-wise stratified training for development, then temporal fine-tuning aligned with
 normalized time-to-failure (train $[0,60)\%$, validation $[60,70)\%$, test $[70,100]\%$).
-Against a classical SVM on eight handcrafted vibration features and a vibration-only CNN,
-the proposed model achieves the strongest window-level Macro-F1 under both protocols,
-and ablations isolate the contributions of FIR pre-filtering and the temperature branch.
-%TODO-RESULTS: insert final headline numbers.
+On the deployment-oriented temporal test slice the proposed model reaches 0.9825
+window-level accuracy and 0.9809 present-class Macro-F1, against 0.9715/0.9692 for a
+vibration-only CNN and 0.8002/0.7793 for a classical SVM on eight handcrafted vibration
+features; the temperature branch contributes most to late-life Fault recognition
+(F1 $0.9601 \rightarrow 0.9751$). An FIR-filtering ablation yields an instructive
+negative result: per-frequency spectrogram normalization subsumes the benefit of
+explicit high-pass pre-filtering. Error analysis shows misclassifications concentrate
+almost exclusively at stage boundaries, where threshold-derived labels are inherently
+ambiguous.
 \end{abstract}
 
 \section{Introduction}
@@ -240,19 +245,91 @@ CNN. \textbf{Ablations:} no-FIR variant (RQ1) and no-temperature variant $=$ B2 
 variants; only the component under test differs.
 
 \section{Experimental Results}
-%TODO-RESULTS: fill from reports/RESULTS.md after the final training run:
-% - Table: stratified test (window acc, window Macro-F1, file acc, file Macro-F1) x 4 methods
-% - Table: temporal test [70,100]% + sub-slices, present-class metrics
-% - Figures: confusion matrices (reports/<run>/temporal_test_cm.png), training curves
-% - State which RQs/hypotheses are supported and by what margin.
-\emph{Pending final training run.}
+Tables~\ref{tab:strat} and \ref{tab:temporal} report the main comparison. Metrics are
+given at two levels: \emph{window} (raw per-window predictions) and \emph{file}
+(mean-logit aggregation over at most 50 windows per file). File-level accuracy
+saturates to 100\% for all deep variants---a ceiling effect analyzed in
+Section~XII---so window-level metrics are the discriminating signal.
+
+\begin{table}[htbp]
+\centering
+\caption{Stratified test split (development protocol, all classes present).}
+\label{tab:strat}
+\begin{tabular}{lcccc}
+\toprule
+Method & Window Acc & Window Macro-F1 & File Acc & File Macro-F1 \\
+\midrule
+SVM (8-D handcrafted) & 0.8598 & 0.7952 & 0.8846 & 0.8140 \\
+Vibration-only CNN & 0.9757 & 0.9522 & 1.0000 & 1.0000 \\
+\textbf{Proposed multi-modal} & 0.9794 & 0.9577 & 1.0000 & 1.0000 \\
+Multi-modal, no FIR & \textbf{0.9841} & \textbf{0.9660} & 1.0000 & 1.0000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Temporal test slice $[70,100]\%$ TTF (deployment protocol; Healthy absent,
+Macro-F1 over present classes). Window-level metrics.}
+\label{tab:temporal}
+\begin{tabular}{lcccc}
+\toprule
+Method & Window Acc & Macro-F1 & Degrading F1 & Fault F1 \\
+\midrule
+SVM (8-D handcrafted) & 0.8002 & 0.7793 & 0.8691 & 0.6895 \\
+Vibration-only CNN & 0.9715 & 0.9692 & 0.9783 & 0.9601 \\
+\textbf{Proposed multi-modal} & 0.9825 & 0.9809 & 0.9868 & 0.9751 \\
+Multi-modal, no FIR & \textbf{0.9833} & \textbf{0.9821} & 0.9874 & 0.9768 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=3.2 in]{temporal_test_cm.png}}
+\caption{Confusion matrix of the proposed model on the temporal test slice
+$[70,100]\%$ TTF (file-wise aggregation).}
+\label{fig_cm}
+\end{figure}
+
+\textbf{Answers to the research questions.}
+\textbf{RQ3 (deep vs.\ classical): supported.} The proposed model outperforms the SVM
+by $+0.20$ window Macro-F1 under the temporal protocol (0.9809 vs.\ 0.7793); the SVM's
+weakness concentrates in the Fault class (F1 $=0.6895$ vs.\ $0.9751$), confirming H3
+including the larger margin under the harder protocol.
+\textbf{RQ2 (temperature fusion): supported.} Adding the temperature branch improves
+temporal window accuracy from 0.9715 to 0.9825 and Fault F1 from 0.9601 to 0.9751,
+confirming H2: thermal trends contribute most exactly where they are physically
+expected to---late life.
+\textbf{RQ1 (FIR pre-filtering): not supported.} The no-FIR variant performs on par
+with or marginally better than the FIR variant (temporal Macro-F1 0.9821 vs.\ 0.9809;
+stratified 0.9660 vs.\ 0.9577). H1 is rejected; Section~XII offers a DSP-theoretic
+explanation.
+\textbf{RQ4 (temporal generalization): supported.} All deep models, fine-tuned from the
+stratified checkpoint, exceed 0.97 window accuracy on late-life data never seen in
+training.
 
 \section{Error Analysis}
-%TODO-RESULTS: after final run - identify misclassified files/windows (which TTF% they
-% sit at), show they concentrate near stage boundaries (Healthy/Degrading ~60% and
-% Degrading/Fault ~90%), include an example spectrogram of a failure case, and discuss
-% why boundary windows are genuinely ambiguous (labels are threshold-based proxies).
-\emph{Pending final training run.}
+Across the full lifetime, the proposed model misclassifies only 199 of 19{,}995
+windows (1.0\%), but these errors are far from uniformly distributed
+(Fig.~\ref{fig_err}). Files within $\pm 5\%$ TTF of a stage boundary account for
+\textbf{65\% of the total error mass}: the mean per-file window error rate is 3.4\%
+near the Healthy/Degrading boundary (55--65\% TTF) and 3.1\% near the Degrading/Fault
+boundary (85--95\% TTF), versus only 0.4\% elsewhere---a roughly $8\times$
+concentration. The single worst file sits at exactly 60.2\% TTF (the first
+Degrading-labeled file) with 40\% of its windows predicted Healthy. This pattern is
+expected rather than pathological: stage labels derive from hard TTF thresholds, while
+physical degradation is gradual, so windows adjacent to a threshold are genuinely
+ambiguous---the same boundary difficulty reported by the reference
+methodology\cite{truong2026}. Away from boundaries, prediction is near-perfect,
+which is what matters for deployment alarms targeting confidently late-life
+($>90\%$ TTF) conditions.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=5.4 in]{error_analysis.png}}
+\caption{Window-level error rate of the proposed model per file, ordered by position in
+the bearing's lifetime. Errors concentrate at the two stage boundaries (dashed lines).}
+\label{fig_err}
+\end{figure}
 
 \section{Discussion}
 A noteworthy methodological finding emerged during evaluation. With 1.0\,s windows at
@@ -264,8 +341,31 @@ does not fully break this ceiling on our data. We therefore report window-level 
 alongside file-level ones and use window-level Macro-F1 for checkpoint selection. This
 illustrates a general lesson for run-to-failure studies: aggregation over correlated
 windows is itself a threat to measurement validity.
-%TODO-RESULTS: interpret final numbers vs H1-H3, link back to DSP theory (why FIR helps;
-% why temperature helps late-life), compare against the reference paper's reported range.
+
+\textbf{Why temperature helps (H2 confirmed).} Bearing temperature integrates the
+cumulative effect of friction and load: in our data it rises from ${\approx}42\,^\circ$C
+in early life to over $100\,^\circ$C near failure, a monotone, low-noise trend that the
+6-D descriptor captures almost for free. Vibration, by contrast, remains non-stationary
+in late life; the fusion model can fall back on the thermal cue precisely where the
+vibration evidence is least stable, which is why the largest gain appears in the Fault
+class (F1 $0.9601 \rightarrow 0.9751$).
+
+\textbf{Why FIR pre-filtering does not help (H1 rejected).} The negative ablation
+result has a plausible DSP explanation: our spectrogram pipeline already applies
+\emph{per-frequency (across-time) normalization}, which z-scores every frequency row of
+the $160{\times}160$ spectrogram individually. A quasi-stationary low-frequency
+component---such as the ${\approx}30$\,Hz shaft line the FIR filter targets---produces
+a near-constant row that this normalization already flattens; the explicit high-pass
+stage is therefore largely redundant, and the residual differences (${\le}0.01$
+Macro-F1) are within single-seed run-to-run variation. The lesson is that
+normalization choices inside the feature pipeline can subsume classical pre-filtering,
+and ablations are needed to detect such redundancy.
+
+\textbf{Comparison with the reference methodology.} Our absolute numbers exceed those
+reported by \cite{truong2026} (temporal Macro-F1 ${\approx}0.90$); exact replication is
+not expected since their code and preprocessing details are not public, but the
+qualitative pattern---multi-modal $>$ vibration-only, with temperature mattering most
+in late life---is reproduced.
 
 \section{Threats to Validity}
 \textbf{Internal.} Overlapped windows within a file are correlated; random window-level
@@ -279,9 +379,21 @@ for true physical condition; boundary files are inherently ambiguous, which boun
 achievable per-class metrics near transitions.
 
 \section{Conclusion}
-%TODO-RESULTS: 1 short paragraph - restate problem, method, headline numbers, and the
-% answers to RQ1-RQ4.
-\emph{Pending final training run.}
+This project addressed three-stage bearing health classification under a
+leakage-aware run-to-failure protocol, combining three DSP techniques (FIR high-pass
+filtering, STFT log-spectrograms with per-frequency normalization, and statistical
+temperature descriptors) with a compact late-fusion CNN. On the deployment-oriented
+temporal test slice ($[70,100]\%$ TTF, never seen in training), the proposed
+multi-modal model reaches \textbf{0.9825 window-level accuracy and 0.9809 Macro-F1},
+versus 0.9715/0.9692 for the vibration-only CNN and 0.8002/0.7793 for the classical
+SVM baseline---confirming that deep feature learning (RQ3) and temperature fusion
+(RQ2) both contribute, and that early-life training transfers to unseen late-life
+conditions (RQ4). The FIR pre-filtering ablation returned an honest negative result
+(RQ1): per-frequency spectrogram normalization already neutralizes the low-frequency
+content the filter targets. Errors concentrate almost entirely at the two stage
+boundaries, where threshold-based labels are inherently ambiguous. All experiments are
+reproducible from the accompanying package (fixed seed, configs, and one-command
+pipeline).
 
 \section{Future Work}
 Multi-run validation across several bearings and operating conditions; learned or

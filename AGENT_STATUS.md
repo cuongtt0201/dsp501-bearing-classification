@@ -20,15 +20,24 @@ context from scratch.
   `Antigravity (Gemini 3.5 Flash)`.
 
 ## Current State
-- **Phase**: First full training run completed, but its results revealed a real
-  evaluation-methodology bug (see "IMPORTANT" note below). Fixed the bug in
-  `src/train.py`/`src/report.py` and got user sign-off to **retrain all 3 deep
-  configs a second time** with the fix applied — that retrain is running now in the
-  background (`python run.py run-all`), started 2026-07-16, background task
-  `b7te7jh7y`, log at
-  `/tmp/claude-1000/-home-cuongtt-finalproject/8627e5bb-b32f-4047-bd06-97382e1d3cdf/scratchpad/run_all_v2.log`
-  (session-specific tmp path — check `reports/RESULTS.md` timestamp / `git log`
-  instead if picking this up from a different session).
+- **Phase**: ✅ **EXPERIMENTS COMPLETE.** Retrain (with corrected window-level
+  checkpoint selection) finished cleanly; final results in `reports/RESULTS.md` +
+  `reports/*/metrics.json`. Report drafted and compiled to 6-page PDF at
+  `report/final/FinalProjectReport.pdf` (build with `./report/build.sh`, tectonic at
+  `~/.local/bin/tectonic`). Demo (`demo.py`) verified with final checkpoints: 3/3
+  stages predicted correctly.
+- **Final headline results (window-level, temporal test [70,100]% TTF)**:
+  proposed_multimodal Acc 0.9825 / Macro-F1 0.9809 · baseline_vib_only 0.9715/0.9692 ·
+  ablation_no_fir 0.9833/0.9821 · baseline_svm 0.8002/0.7793. Findings: RQ2 temperature
+  fusion helps (+Fault F1 0.9601→0.9751), RQ3 deep >> SVM, RQ4 temporal generalization
+  works, **RQ1 FIR filtering does NOT help** (honest negative ablation — per-frequency
+  spectrogram normalization already subsumes it; written up in the report Discussion).
+  Error analysis: 199/19995 windows wrong, 65% of error mass within ±5% TTF of the two
+  stage boundaries (~8x concentration).
+- **Remaining work (user-side, not code)**: verify 2 TODO-VERIFY refs in
+  `report/final/refs.bib`, add ≥3 conference papers to the literature matrix + bib,
+  fix placeholder student emails in the author block, then one-time manual upload of
+  `report/final/` to Overleaf. Slides (10-12 min) not started.
 - **IMPORTANT — read before trusting any `reports/` numbers you find**: the first
   training run produced literal 1.0000 accuracy/Macro-F1 for ALL 3 deep configs on
   EVERY split, with zero differentiation between vibration-only/multi-modal/no-FIR —
@@ -131,6 +140,26 @@ context from scratch.
     `train --config <yaml> [--dry-run]`, `evaluate --config <yaml>`, `run-all`.
 
 ## Log (newest first)
+
+### 2026-07-16 — Claude Code (Fable 5), experiments complete + report filled
+- Retrain finished cleanly (all 3 deep configs, corrected checkpoint selection).
+  Results now properly differentiated between models — see Current State for numbers.
+- Notable: with corrected checkpoint selection, ablation_no_fir slightly EDGES OUT
+  proposed_multimodal (≤0.01 Macro-F1, within single-seed noise) — i.e. H1/RQ1 is a
+  negative result. Do not "fix" this; it's real and the report explains why
+  (per-frequency normalization subsumes the FIR filter's job).
+- Ran error analysis (script inline, figure at
+  `reports/proposed_multimodal/error_analysis.png`): errors concentrate ~8x at stage
+  boundaries; worst file = first Degrading file at 60.2% TTF.
+- Re-ran `demo.py` with final checkpoints: Healthy/Degrading/Fault demo files all
+  correct, 100% window agreement each; figures in `reports/demo/`.
+- Filled all %TODO-RESULTS report sections (Results tables II/III + confusion matrix +
+  RQ answers, Error Analysis + figure, Discussion physics/DSP interpretation,
+  Conclusion, Abstract numbers). Rebuilt PDF: 6 pages, visually verified.
+- Earlier this session: template zip received from user via scp, merged into
+  `report/final/` with template preamble; replaced template's placeholder IoT diagram
+  with a generated pipeline block diagram; installed tectonic for local builds;
+  Group 4 names/IDs filled in author block.
 
 ### 2026-07-16 — Claude Code (Fable 5), deliverable prep while retrain runs
 - Read the DSP501 assignment requirements PDF in full (now possible — pypdf installed

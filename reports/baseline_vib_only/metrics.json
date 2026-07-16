@@ -1,0 +1,571 @@
+{
+  "phase_a_best_val_macro_f1": 0.9623053785688628,
+  "stratified_test": {
+    "accuracy": 1.0,
+    "macro_f1_present": 1.0,
+    "present_classes": [
+      "Healthy",
+      "Degrading",
+      "Fault"
+    ],
+    "per_class": {
+      "Healthy": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 16
+      },
+      "Degrading": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 8
+      },
+      "Fault": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      }
+    },
+    "confusion_matrix": [
+      [
+        16,
+        0,
+        0
+      ],
+      [
+        0,
+        8,
+        0
+      ],
+      [
+        0,
+        0,
+        2
+      ]
+    ],
+    "window_accuracy": 0.975682382133995,
+    "window": {
+      "accuracy": 0.975682382133995,
+      "macro_f1_present": 0.9522292343283222,
+      "present_classes": [
+        "Healthy",
+        "Degrading",
+        "Fault"
+      ],
+      "per_class": {
+        "Healthy": {
+          "precision": 0.9899558055443953,
+          "recall": 0.9935483870967742,
+          "f1": 0.9917488428255182,
+          "support": 2480
+        },
+        "Degrading": {
+          "precision": 0.9546178343949044,
+          "recall": 0.9669354838709677,
+          "f1": 0.9607371794871795,
+          "support": 1240
+        },
+        "Fault": {
+          "precision": 0.9438596491228071,
+          "recall": 0.867741935483871,
+          "f1": 0.9042016806722689,
+          "support": 310
+        }
+      },
+      "confusion_matrix": [
+        [
+          2464,
+          16,
+          0
+        ],
+        [
+          25,
+          1199,
+          16
+        ],
+        [
+          0,
+          41,
+          269
+        ]
+      ]
+    }
+  },
+  "phase_b_best_val_macro_f1": 0.9742937134130822,
+  "temporal_test_70_100": {
+    "accuracy": 1.0,
+    "macro_f1_present": 1.0,
+    "present_classes": [
+      "Degrading",
+      "Fault"
+    ],
+    "per_class": {
+      "Degrading": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 26
+      },
+      "Fault": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 13
+      }
+    },
+    "confusion_matrix": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        26,
+        0
+      ],
+      [
+        0,
+        0,
+        13
+      ]
+    ],
+    "window_accuracy": 0.9715467328370554,
+    "window": {
+      "accuracy": 0.9715467328370554,
+      "macro_f1_present": 0.9691949724303965,
+      "present_classes": [
+        "Degrading",
+        "Fault"
+      ],
+      "per_class": {
+        "Degrading": {
+          "precision": 0.9953775038520801,
+          "recall": 0.961786600496278,
+          "f1": 0.9782937910146391,
+          "support": 4030
+        },
+        "Fault": {
+          "precision": 0.931002331002331,
+          "recall": 0.9910669975186104,
+          "f1": 0.9600961538461539,
+          "support": 2015
+        }
+      },
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          3876,
+          148
+        ],
+        [
+          0,
+          18,
+          1997
+        ]
+      ]
+    }
+  },
+  "temporal_slice_70_90": {
+    "accuracy": 1.0,
+    "macro_f1_present": 1.0,
+    "present_classes": [
+      "Degrading"
+    ],
+    "per_class": {
+      "Degrading": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 26
+      }
+    },
+    "confusion_matrix": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        26,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "window_accuracy": 0.961786600496278,
+    "window": {
+      "accuracy": 0.961786600496278,
+      "macro_f1_present": 0.9805211231975715,
+      "present_classes": [
+        "Degrading"
+      ],
+      "per_class": {
+        "Degrading": {
+          "precision": 1.0,
+          "recall": 0.961786600496278,
+          "f1": 0.9805211231975715,
+          "support": 4030
+        }
+      },
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          3876,
+          148
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "temporal_slice_85_100": {
+    "accuracy": 1.0,
+    "macro_f1_present": 1.0,
+    "present_classes": [
+      "Degrading",
+      "Fault"
+    ],
+    "per_class": {
+      "Degrading": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 7
+      },
+      "Fault": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 13
+      }
+    },
+    "confusion_matrix": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        7,
+        0
+      ],
+      [
+        0,
+        0,
+        13
+      ]
+    ],
+    "window_accuracy": 0.9703225806451613,
+    "window": {
+      "accuracy": 0.9703225806451613,
+      "macro_f1_present": 0.9669823487543825,
+      "present_classes": [
+        "Degrading",
+        "Fault"
+      ],
+      "per_class": {
+        "Degrading": {
+          "precision": 0.9825072886297376,
+          "recall": 0.9317972350230415,
+          "f1": 0.956480605487228,
+          "support": 1085
+        },
+        "Fault": {
+          "precision": 0.9642684693384839,
+          "recall": 0.9910669975186104,
+          "f1": 0.977484092021537,
+          "support": 2015
+        }
+      },
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1011,
+          74
+        ],
+        [
+          0,
+          18,
+          1997
+        ]
+      ]
+    }
+  },
+  "temporal_slice_90_100": {
+    "accuracy": 1.0,
+    "macro_f1_present": 1.0,
+    "present_classes": [
+      "Fault"
+    ],
+    "per_class": {
+      "Fault": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 13
+      }
+    },
+    "confusion_matrix": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        13
+      ]
+    ],
+    "window_accuracy": 0.9910669975186104,
+    "window": {
+      "accuracy": 0.9910669975186104,
+      "macro_f1_present": 0.9955134596211366,
+      "present_classes": [
+        "Fault"
+      ],
+      "per_class": {
+        "Fault": {
+          "precision": 1.0,
+          "recall": 0.9910669975186104,
+          "f1": 0.9955134596211366,
+          "support": 2015
+        }
+      },
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          18,
+          1997
+        ]
+      ]
+    }
+  },
+  "full_range_majority_vote": {
+    "accuracy": 1.0,
+    "macro_f1_present": 1.0,
+    "present_classes": [
+      "Healthy",
+      "Degrading",
+      "Fault"
+    ],
+    "per_class": {
+      "Healthy": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 77
+      },
+      "Degrading": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 39
+      },
+      "Fault": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 13
+      }
+    },
+    "confusion_matrix": [
+      [
+        77,
+        0,
+        0
+      ],
+      [
+        0,
+        39,
+        0
+      ],
+      [
+        0,
+        0,
+        13
+      ]
+    ],
+    "window_accuracy": 0.9860965241310328,
+    "window": {
+      "accuracy": 0.9860965241310328,
+      "macro_f1_present": 0.9769487910920729,
+      "present_classes": [
+        "Healthy",
+        "Degrading",
+        "Fault"
+      ],
+      "per_class": {
+        "Healthy": {
+          "precision": 0.9916050203640595,
+          "recall": 0.9995810640971932,
+          "f1": 0.9955770675123091,
+          "support": 11935
+        },
+        "Degrading": {
+          "precision": 0.996043351109582,
+          "recall": 0.9578163771712159,
+          "f1": 0.9765559116208467,
+          "support": 6045
+        },
+        "Fault": {
+          "precision": 0.9284053928405392,
+          "recall": 0.9910669975186104,
+          "f1": 0.9587133941430629,
+          "support": 2015
+        }
+      },
+      "confusion_matrix": [
+        [
+          11930,
+          5,
+          0
+        ],
+        [
+          101,
+          5790,
+          154
+        ],
+        [
+          0,
+          18,
+          1997
+        ]
+      ]
+    }
+  },
+  "full_range_mean_logits": {
+    "accuracy": 1.0,
+    "macro_f1_present": 1.0,
+    "present_classes": [
+      "Healthy",
+      "Degrading",
+      "Fault"
+    ],
+    "per_class": {
+      "Healthy": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 77
+      },
+      "Degrading": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 39
+      },
+      "Fault": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 13
+      }
+    },
+    "confusion_matrix": [
+      [
+        77,
+        0,
+        0
+      ],
+      [
+        0,
+        39,
+        0
+      ],
+      [
+        0,
+        0,
+        13
+      ]
+    ],
+    "window_accuracy": 0.9860965241310328,
+    "window": {
+      "accuracy": 0.9860965241310328,
+      "macro_f1_present": 0.9769487910920729,
+      "present_classes": [
+        "Healthy",
+        "Degrading",
+        "Fault"
+      ],
+      "per_class": {
+        "Healthy": {
+          "precision": 0.9916050203640595,
+          "recall": 0.9995810640971932,
+          "f1": 0.9955770675123091,
+          "support": 11935
+        },
+        "Degrading": {
+          "precision": 0.996043351109582,
+          "recall": 0.9578163771712159,
+          "f1": 0.9765559116208467,
+          "support": 6045
+        },
+        "Fault": {
+          "precision": 0.9284053928405392,
+          "recall": 0.9910669975186104,
+          "f1": 0.9587133941430629,
+          "support": 2015
+        }
+      },
+      "confusion_matrix": [
+        [
+          11930,
+          5,
+          0
+        ],
+        [
+          101,
+          5790,
+          154
+        ],
+        [
+          0,
+          18,
+          1997
+        ]
+      ]
+    }
+  }
+}
