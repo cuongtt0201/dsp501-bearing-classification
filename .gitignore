@@ -3,6 +3,8 @@ __pycache__/
 *.pyc
 data/raw/
 data/cache/
+data/cache_dryrun/
+reports_dryrun/
 *.zip
 checkpoints/
 *.pt

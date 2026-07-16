@@ -119,7 +119,7 @@ def train_model(model, train_loader, val_loader, config, device, checkpoint_path
     epochs = config['epochs']
     scheduler = (torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
                  if config.get('schedule') == 'cosine' else None)
-    scaler = torch.cuda.amp.GradScaler(enabled=(device.type == 'cuda'))
+    scaler = torch.amp.GradScaler(device.type, enabled=(device.type == 'cuda'))
     modality = config['modality']
 
     train_losses, val_losses = [], []
@@ -287,37 +287,51 @@ def evaluate_trained_model(config, cache_dir, output_dir, device=None):
     return results
 
 
-def train_svm_baseline(cache_dir, output_dir, split_type='stratified', kernel='rbf', C=1.0, gamma='scale'):
+def _svm_eval(clf, scaler, X, y, file_ids, run_dir, plot_name):
+    X_s = scaler.transform(X)
+    window_preds = clf.predict(X_s)
+    y_true, y_pred = [], []
+    for fid in np.unique(file_ids):
+        mask = file_ids == fid
+        counts = np.bincount(window_preds[mask], minlength=len(CLASS_NAMES))
+        y_pred.append(int(np.argmax(counts)))
+        y_true.append(int(y[mask][0]))
+    metrics = compute_metrics(y_true, y_pred, CLASS_NAMES)
+    plot_confusion_matrix(metrics['confusion_matrix'], CLASS_NAMES, os.path.join(run_dir, plot_name))
+    return metrics
+
+
+def train_svm_baseline(cache_dir, output_dir, kernel='rbf', C=1.0, gamma='scale'):
     """
-    Trains an SVM on 8-D handcrafted vibration features and evaluates with
-    file-wise majority-vote aggregation, for the given split type.
+    Trains a single SVM on 8-D handcrafted vibration features from the
+    file-wise STRATIFIED train split (the only split with balanced class
+    representation - the temporal train slice [0,60)% TTF is 100% Healthy,
+    so an SVM fit there would only ever see one class). Evaluates with
+    file-wise majority-vote aggregation on both the stratified test set and
+    the temporal [70,100]% test set, mirroring the deep model's protocol
+    where Phase A (stratified) is the sole source of balanced supervision.
     """
-    data = load_svm_arrays(cache_dir, split_type=split_type)
-    X_train, y_train, _ = data['train']
-    X_test, y_test, fid_test = data['test']
+    strat_data = load_svm_arrays(cache_dir, split_type='stratified')
+    X_train, y_train, _ = strat_data['train']
 
     scaler = StandardScaler()
     X_train_s = scaler.fit_transform(X_train)
-    X_test_s = scaler.transform(X_test)
-
     clf = SVC(kernel=kernel, C=C, gamma=gamma, random_state=42)
     clf.fit(X_train_s, y_train)
 
-    window_preds = clf.predict(X_test_s)
-    y_true, y_pred = [], []
-    for fid in np.unique(fid_test):
-        mask = fid_test == fid
-        counts = np.bincount(window_preds[mask], minlength=len(CLASS_NAMES))
-        y_pred.append(int(np.argmax(counts)))
-        y_true.append(int(y_test[mask][0]))
-
-    metrics = compute_metrics(y_true, y_pred, CLASS_NAMES)
-
-    run_name = f'baseline_svm_{split_type}'
-    run_dir = os.path.join(output_dir, run_name)
+    run_dir = os.path.join(output_dir, 'baseline_svm')
     os.makedirs(run_dir, exist_ok=True)
-    plot_confusion_matrix(metrics['confusion_matrix'], CLASS_NAMES, os.path.join(run_dir, 'test_cm.png'))
-    with open(os.path.join(run_dir, 'metrics.json'), 'w') as f:
-        json.dump({f'{split_type}_test': metrics}, f, indent=2)
 
-    return metrics
+    results = {}
+    X_test, y_test, fid_test = strat_data['test']
+    results['stratified_test'] = _svm_eval(clf, scaler, X_test, y_test, fid_test, run_dir, 'stratified_test_cm.png')
+
+    temp_data = load_svm_arrays(cache_dir, split_type='temporal')
+    X_test_t, y_test_t, fid_test_t = temp_data['test']
+    results['temporal_test_70_100'] = _svm_eval(
+        clf, scaler, X_test_t, y_test_t, fid_test_t, run_dir, 'temporal_test_cm.png')
+
+    with open(os.path.join(run_dir, 'metrics.json'), 'w') as f:
+        json.dump(results, f, indent=2)
+
+    return results

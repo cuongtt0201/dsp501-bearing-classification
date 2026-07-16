@@ -59,10 +59,9 @@ def cmd_train(args):
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
     if 'kernel' in config:  # SVM baseline config
-        for split_type in ('stratified', 'temporal'):
-            metrics = train_svm_baseline(cache_dir, output_dir, split_type=split_type,
-                                          kernel=config['kernel'], C=config['C'], gamma=config['gamma'])
-            print(f'SVM [{split_type}] test metrics:', json.dumps(metrics, indent=2))
+        results = train_svm_baseline(cache_dir, output_dir,
+                                      kernel=config['kernel'], C=config['C'], gamma=config['gamma'])
+        print('SVM test metrics:', json.dumps(results, indent=2))
     else:
         if args.dry_run:
             config = _apply_dry_run_overrides(config)
@@ -92,12 +91,7 @@ def cmd_run_all(args):
 
     all_results = {}
 
-    svm_stratified = train_svm_baseline(cache_dir, output_dir, split_type='stratified')
-    svm_temporal = train_svm_baseline(cache_dir, output_dir, split_type='temporal')
-    all_results['baseline_svm'] = {
-        'stratified_test': svm_stratified,
-        'temporal_test_70_100': svm_temporal,
-    }
+    all_results['baseline_svm'] = train_svm_baseline(cache_dir, output_dir)
 
     for cfg_name in DEEP_CONFIGS:
         config = load_config(os.path.join(CONFIGS_DIR, cfg_name))

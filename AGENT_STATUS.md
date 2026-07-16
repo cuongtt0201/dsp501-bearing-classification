@@ -20,25 +20,34 @@ context from scratch.
   `Antigravity (Gemini 3.5 Flash)`.
 
 ## Current State
-- **Phase**: All code implemented and smoke-tested. About to extract the dataset and
-  dry-run the full pipeline before committing to full-scale training.
+- **Phase**: Full pipeline implemented AND dry-run-verified end to end (`run.py
+  run-all --dry-run` completes cleanly: cache build, SVM baseline, all 3 deep configs
+  through both training phases, `reports_dryrun/RESULTS.md` generated). About to build
+  the full 129-file cache and launch real training.
 - **Environment**: venv at `env/` with PyTorch 2.13+cu126 installed and verified
-  working on the RTX 3050 Ti (4GB VRAM, CUDA 12.8 driver, matmul + model forward pass
-  tested OK).
-- **Data**: `Vibration_Bearing_RuntoFailure.zip` (4.1GB, 129 CSV files, ~18.5GB
-  unzipped) **not yet extracted** — `data/raw/` doesn't exist yet. `configs/*.yaml`
-  (4 files) written. `data/cache/`, `reports/` still empty — cache hasn't been built.
-- **Code**: all `src/*.py` modules are fully implemented (no more stubs) and import
-  cleanly: `preprocessing.py`, `cache.py`, `dataset.py`, `models.py`, `train.py`,
-  `utils.py`, `report.py`, plus `run.py` CLI (`extract`, `build-cache`, `train`,
-  `evaluate`, `run-all`, all with `--dry-run`). Model forward pass verified on GPU
-  (1.2M params, ~57MB VRAM for a batch of 8 — comfortably fits in 4GB).
-- **Next immediate step**: `python run.py extract`, then `python run.py build-cache
-  --dry-run` and `python run.py train --config configs/<x>.yaml --dry-run` for each
-  config to validate the pipeline end-to-end, then build the full cache and launch
-  real training for all 4 configs.
+  working on the RTX 3050 Ti (4GB VRAM, CUDA 12.8 driver).
+- **Data**: `Vibration_Bearing_RuntoFailure.zip` extracted to `data/raw/` (129 CSVs,
+  18GB). Full cache (`data/cache/`) **not yet built** — only the 6-file dry-run cache
+  (`data/cache_dryrun/`, gitignored) exists so far. Dry-run cache-build timing: ~9.6s
+  for 6 files with 4 workers → full 129-file build estimated **~2-3 minutes** (much
+  faster than the original 10-20 min estimate; this machine's disk/CPU are fast).
+- **Code**: all `src/*.py` modules implemented and dry-run-verified (not just
+  smoke-tested in isolation anymore — the actual CLI commands run clean).
+  `configs/*.yaml` (4 files). `run.py` subcommands `extract`, `build-cache`, `train`,
+  `evaluate`, `run-all` (all with `--dry-run`) all individually exercised and working.
+- **Next immediate step**: `python run.py build-cache --workers 8` (or similar) for the
+  full 129-file cache, then `python run.py run-all` (or per-config `train`) for real
+  training.
 
 ## Implementation notes future sessions should know
+- **SVM baseline is trained ONCE, on the stratified train split only**, then evaluated
+  on both the stratified test set and the temporal [70,100]% test set
+  (`train.py:train_svm_baseline`). Do NOT try to fit an SVM directly on the temporal
+  train split [0,60)% TTF — it is 100% Healthy-labeled files, so `SVC.fit` raises
+  `ValueError: The number of classes has to be greater than one`. This was caught by
+  the dry-run (crashed on first attempt) and is a real constraint on the full dataset
+  too, not just a tiny-sample artifact — it mirrors why the deep model needs two-phase
+  training (Phase B temporal fine-tune, never Phase-B-from-scratch) instead of one.
 - `src/cache.py` computes windows in **two passes**: a fast row-count pass (`wc`-style
   line counting, no float parsing) to size the memmap arrays exactly, then a full
   parse+STFT pass that writes directly into the preallocated `.npy` memmaps at each
@@ -88,6 +97,25 @@ context from scratch.
     `train --config <yaml> [--dry-run]`, `evaluate --config <yaml>`, `run-all`.
 
 ## Log (newest first)
+
+### 2026-07-16 — Claude Code (Sonnet 5), continued
+- User granted full permission to run anything on this WSL2 machine and asked for this
+  status file + regular commits specifically so the Antigravity agent can take over if
+  this session runs out of quota (and vice versa) — that request is what created this
+  file's Protocol section.
+- Extracted the dataset (`run.py extract`, 129 CSVs, 18GB, ran in background).
+- Dry-ran the ENTIRE pipeline end-to-end: `build-cache --dry-run` (6 files, verified
+  index/shapes/no-NaNs/label-balance by hand), `train --dry-run` for all 4 configs
+  individually, `evaluate --dry-run`, and `run-all --dry-run` (full orchestration +
+  `reports_dryrun/RESULTS.md` generation). All clean — no crashes.
+- Found and fixed a real bug during the dry-run: SVM baseline crashed because it tried
+  to fit on the temporal-train split (single-class). Fixed by training the SVM once on
+  stratified-train and evaluating on both test sets — see Implementation notes above.
+- Fixed a `torch.cuda.amp.GradScaler` deprecation warning (now `torch.amp.GradScaler`).
+- Added `data/cache_dryrun/` and `reports_dryrun/` to `.gitignore`.
+- **Next**: build the full cache (129 files, estimated ~2-3 min based on dry-run
+  timing), then run real training for all 4 configs and generate the final
+  `reports/RESULTS.md`.
 
 ### 2026-07-16 — Claude Code (Sonnet 5)
 - Set up `env/` venv, installed `requirements.txt` (PyTorch 2.13+cu126 + deps),
