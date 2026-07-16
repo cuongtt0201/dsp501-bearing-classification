@@ -132,6 +132,31 @@ context from scratch.
 
 ## Log (newest first)
 
+### 2026-07-16 — Claude Code (Fable 5), deliverable prep while retrain runs
+- Read the DSP501 assignment requirements PDF in full (now possible — pypdf installed
+  in the venv). Key deliverables beyond code: 8-10 page IEEE-format report (15 required
+  sections), Literature Matrix (8-15 papers 2021-2026, ≥3 journal + ≥3 conference +
+  ~2 surveys), slides (10-12 min), reproducible package (mostly done). Rubric weights:
+  lit review 15%, DSP 20%, AI 20%, experimental design 20%, discussion 10%, report 10%,
+  innovation 5%. User confirmed topic registration is already done.
+- Created `docs/literature_matrix.md` — 5 verified refs (from the reference paper's own
+  bibliography, 2021-2026 window) + 4 web-found survey/preprint candidates with real
+  URLs marked "needs verification". **Flagged gap: 0/3 conference papers so far** —
+  user must find ~3 conference papers (suggested venues/queries in the doc).
+- Created `docs/research_framework.md` — draft Research Problem / Objectives / RQ1-4 /
+  H1-3 mapped exactly onto our 4-config experiment matrix, plus experimental-design
+  table and Threats-to-Validity notes (including the aggregation-ceiling finding as an
+  honest internal-validity threat we found and mitigated — good Discussion material).
+- Created `demo.py` — loads a trained checkpoint, runs one raw CSV end-to-end
+  (FIR→STFT→temp features→model), prints per-window votes + file-level prediction,
+  saves a 4-panel figure (raw signal, model-input spectrogram, temperature channels,
+  per-window class probabilities) to `reports/demo/`. Smoke-tested on a 98.4%-TTF file
+  with the (old) proposed_multimodal checkpoint: predicted Fault, 155/155 windows
+  agreed, figure looks presentation-ready. Bearing temp ~100°C vs ~42°C when healthy —
+  a great visual argument for the temperature branch.
+- Retrain progress at last check: config 1/3 (baseline_vib_only) in Phase B epoch ~27/60;
+  window-level val macro-F1 hovering 0.72-0.75 (sensitive, non-saturated — the fix works).
+
 ### 2026-07-16 — Claude Code (Sonnet 5), training launched
 - Built the full 129-file cache (`data/cache/`, 19,995 windows, 7.7GB, 95s with 10
   parallel workers) and hand-verified it (label/split distributions match the
