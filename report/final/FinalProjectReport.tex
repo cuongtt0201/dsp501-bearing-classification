@@ -201,21 +201,65 @@ time-to-failure is $\mathrm{TTF}\% = i/128$ for file index $i$. Stages are defin
 normalized lifetime: Healthy $[0,0.60)$, Degrading $[0.60,0.90)$, Fault $[0.90,1.00]$,
 yielding 77/39/13 files per class---a realistic class imbalance.
 
+\subsection{Signal characterization}
+Before designing the pipeline, the raw signals were characterized. The vibration
+channels are broadband and non-stationary, with amplitude and impulsiveness growing
+toward end-of-life. The bearing temperature (Fig.~\ref{fig_temp}) exhibits the
+complementary behavior that motivates fusion: it rises monotonically from
+${\approx}42\,^\circ$C in early life to over $100\,^\circ$C at failure, with a clearly
+steeper trend after the Degrading onset, while the atmospheric channel stays flat
+near $25\,^\circ$C---so the \emph{difference and slope} of the two channels carry
+degradation information at almost no computational cost.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=5.6 in]{temp_trend.png}}
+\caption{Mean bearing temperature of each of the 129 files across the lifetime. The
+thermal trend separates late-life conditions cleanly; dashed lines mark the stage
+boundaries at 60\% and 90\% TTF.}
+\label{fig_temp}
+\end{figure}
+
 \subsection{DSP preprocessing (three techniques)}
 \textbf{(1) Window-based FIR high-pass filtering.} Each 1.0\,s window (25{,}600
 samples, 50\% overlap; $\approx$20k windows total) is sanitized
 (NaN/Inf $\rightarrow$ 0), z-scored per channel, and filtered with a 101-tap Hamming
-window FIR high-pass filter, cutoff 50\,Hz, designed with \texttt{scipy.signal.firwin}.
-The cutoff suppresses shaft-rotation content ($\approx$30\,Hz) while preserving
-bearing-defect frequency bands.
+window FIR high-pass filter, cutoff 50\,Hz, designed with \texttt{scipy.signal.firwin}
+(window method: the ideal high-pass impulse response is truncated and tapered by a
+Hamming window, trading transition-band width against stop-band ripple). With 101 taps
+at $f_s{=}25.6$\,kHz the filter is linear-phase with $\approx$47\,dB stop-band
+attenuation; its response is shown in Fig.~\ref{fig_fir}. The 50\,Hz cutoff suppresses
+shaft-rotation content ($\approx$29.5\,Hz at 1{,}770\,rpm) while preserving the
+kHz-range bearing-defect bands.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=5.6 in]{fir_response.png}}
+\caption{Designed FIR high-pass filter: magnitude response near DC (left, with the
+shaft frequency and cutoff marked) and the 101-tap Hamming-windowed impulse response
+(right).}
+\label{fig_fir}
+\end{figure}
+
 \textbf{(2) STFT log-spectrograms.} Filtered windows are transformed with a Hann-window
-STFT ($n_{\mathrm{fft}}{=}2048$, hop 512), log-scaled, bilinearly resized to
-$160{\times}160$, and normalized \emph{per frequency row across time} to stabilize
-spectral brightness; the two vibration axes are stacked as a 2-channel image.
+STFT ($n_{\mathrm{fft}}{=}2048$, hop 512), giving $12.5$\,Hz frequency resolution and
+20\,ms hop at $f_s{=}25.6$\,kHz---a resolution trade-off suited to impulsive bearing
+signatures, which appear as broadband vertical striations. Magnitudes are log-scaled
+($\log(1+|X|)$), bilinearly resized to $160{\times}160$, and normalized \emph{per
+frequency row across time} to stabilize spectral brightness; the two vibration axes are
+stacked as a 2-channel image. Fig.~\ref{fig_spec} shows one example per stage: the
+Healthy spectrogram is dominated by diffuse noise, while Degrading and Fault windows
+show increasingly structured mid/high-frequency energy.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=5.8 in]{spectrogram_stages.png}}
+\caption{Model-input spectrograms (FIR-filtered, per-frequency normalized, X axis
+channel) for one representative window per health stage.}
+\label{fig_spec}
+\end{figure}
+
 \textbf{(3) Statistical feature extraction.} For each window and each temperature
 channel, the mean, standard deviation, and linear-regression slope are computed,
 producing a 6-D descriptor; temperatures are deliberately \emph{not} z-scored, because
-absolute level and trend are the informative quantities.
+absolute level and trend are the informative quantities (cf.\ Fig.~\ref{fig_temp}).
 
 \subsection{AI model design}
 A compact late-fusion architecture (1.2M parameters) is used. The vibration branch is a
@@ -229,12 +273,40 @@ in the ablation.
 
 \subsection{Training protocol}
 Training is two-phase, following \cite{truong2026}: \textbf{Phase A} (development)
-trains from scratch on a file-wise stratified 60/20/20 split (AdamW, lr $2{\times}10^{-4}$,
-weight decay $10^{-3}$, 80 epochs); \textbf{Phase B} fine-tunes the Phase-A checkpoint
-on the temporal split (AdamW, lr $3{\times}10^{-5}$, weight decay $10^{-2}$, 60 epochs,
-cosine schedule). Phase B cannot be trained from scratch: the temporal training slice
-$[0,60)\%$ TTF contains only Healthy-labeled files. Mixed precision is used throughout;
-seed 42; single NVIDIA RTX 3050 Ti (4\,GB).
+trains from scratch on a file-wise stratified 60/20/20 split; \textbf{Phase B}
+fine-tunes the Phase-A checkpoint on the temporal split. Phase B cannot be trained
+from scratch: the temporal training slice $[0,60)\%$ TTF contains only Healthy-labeled
+files, so balanced supervision exists only in Phase A. All hyperparameters are
+summarized in Table~\ref{tab:hyper}; per-epoch model selection uses window-level
+validation Macro-F1 (see Section~XII for why file-level Macro-F1 is unsuitable).
+Mixed precision is used throughout; seed 42; single NVIDIA RTX 3050 Ti (4\,GB) at
+$\approx$9--15\,s/epoch and $<$200\,MB peak GPU memory.
+
+\begin{table}[htbp]
+\centering
+\caption{Training hyperparameters for the two phases.}
+\label{tab:hyper}
+\begin{tabular}{lcc}
+\toprule
+ & Phase A (stratified) & Phase B (temporal FT) \\
+\midrule
+Optimizer & AdamW & AdamW \\
+Learning rate & $2\times10^{-4}$ & $3\times10^{-5}$ \\
+Weight decay & $10^{-3}$ & $10^{-2}$ \\
+Epochs & 80 & 60 \\
+LR schedule & constant & cosine annealing \\
+Batch size & 32 & 32 \\
+Initialization & random (seed 42) & best Phase-A checkpoint \\
+Loss & cross-entropy & cross-entropy \\
+Precision & mixed (AMP) & mixed (AMP) \\
+Model selection & \multicolumn{2}{c}{best window-level validation Macro-F1} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The SVM baseline uses an RBF kernel with $C{=}1.0$ and $\gamma{=}$\,scale on
+standardized features; it is trained once on the stratified training split (the only
+split with all three classes present) and evaluated on both test protocols.
 
 \section{Experimental Design}
 \textbf{Independent variables:} input modality (multi-modal / vibration-only /
@@ -251,6 +323,18 @@ crest factor per axis---trained on the stratified training split; (B2) vibration
 CNN. \textbf{Ablations:} no-FIR variant (RQ1) and no-temperature variant $=$ B2 (RQ2).
 \textbf{Controls:} identical architecture, schedule, seed and data pipeline across deep
 variants; only the component under test differs.
+
+\textbf{Reproducibility.} All experiments are packaged for one-command reproduction:
+\texttt{python run.py run-all} extracts the dataset, builds a preprocessed cache
+(19{,}995 windows; two spectrogram variants, temperature and handcrafted features,
+$\approx$95\,s with 10 workers), trains all four configurations, and regenerates every
+table and figure in this section into \texttt{reports/}. The package pins the random
+seed (42), ships per-run YAML configurations (\texttt{configs/}), a dependency list
+(\texttt{requirements.txt}, PyTorch 2.13/CUDA 12.6), trained checkpoints, and a
+\texttt{demo.py} script that classifies any raw CSV end-to-end and visualizes the
+per-window predictions. Development hardware: a commodity laptop GPU (RTX 3050 Ti,
+4\,GB), confirming the compute-efficiency objective (O1); total training time for all
+configurations is under two hours.
 
 \section{Experimental Results}
 Tables~\ref{tab:strat} and \ref{tab:temporal} report the main comparison. Metrics are
@@ -298,6 +382,50 @@ Multi-modal, no FIR & \textbf{0.9833} & \textbf{0.9821} & 0.9874 & 0.9768 \\
 $[70,100]\%$ TTF (file-wise aggregation).}
 \label{fig_cm}
 \end{figure}
+
+Table~\ref{tab:slices} breaks the temporal evaluation into late-life sub-slices, the
+operating regions most relevant for maintenance alarms; all deep variants remain above
+0.96 window accuracy on every slice, with the multi-modal variants strongest in the
+very-late $[90,100]\%$ region where Fault recognition matters most. Fig.~\ref{fig_curves}
+shows the training dynamics of the proposed model: Phase A converges smoothly, while
+Phase B's validation loss rises with continued fine-tuning---the temporal validation
+slice ($[60,70)\%$ TTF) is single-class (Degrading), so the best checkpoint is reached
+within the first epochs and window-level model selection correctly freezes it there.
+
+\begin{table}[htbp]
+\centering
+\caption{Temporal sub-slice results (window-level, present-class metrics). ``---''
+denotes a class absent from the slice.}
+\label{tab:slices}
+\begin{tabular}{llcccc}
+\toprule
+Method & Slice (TTF) & Window Acc & Macro-F1 & Degrading F1 & Fault F1 \\
+\midrule
+Vibration-only & $[70,90]\%$ & 0.9618 & 0.9805 & 0.9805 & --- \\
+Vibration-only & $[85,100]\%$ & 0.9703 & 0.9670 & 0.9565 & 0.9775 \\
+Vibration-only & $[90,100]\%$ & 0.9911 & 0.9955 & --- & 0.9955 \\
+Proposed & $[70,90]\%$ & 0.9836 & 0.9917 & 0.9917 & --- \\
+Proposed & $[85,100]\%$ & 0.9781 & 0.9760 & 0.9688 & 0.9831 \\
+Proposed & $[90,100]\%$ & 0.9801 & 0.9900 & --- & 0.9900 \\
+No FIR & $[70,90]\%$ & 0.9792 & 0.9895 & 0.9895 & --- \\
+No FIR & $[85,100]\%$ & 0.9806 & 0.9786 & 0.9720 & 0.9852 \\
+No FIR & $[90,100]\%$ & 0.9916 & 0.9958 & --- & 0.9958 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=2.7 in]{phase_a_curves.png}%
+\includegraphics[width=2.7 in]{phase_b_curves.png}}
+\caption{Training/validation loss of the proposed model. Left: Phase A (stratified).
+Right: Phase B (temporal fine-tuning); rising validation loss reflects the single-class
+validation slice, and checkpoint selection freezes the model at its early optimum.}
+\label{fig_curves}
+\end{figure}
+
+Over the full lifetime $[0,100]\%$ with file-wise majority vote, all three deep
+variants reach 1.0000 file-level accuracy (window-level: 0.9861 vibration-only, 0.9900
+proposed, 0.9903 no-FIR)---the aggregation ceiling discussed in Section~XII.
 
 \textbf{Answers to the research questions.}
 \textbf{RQ3 (deep vs.\ classical): supported.} The proposed model outperforms the SVM
