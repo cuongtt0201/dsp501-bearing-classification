@@ -9,6 +9,10 @@ context from scratch.
 ## Protocol
 - Before starting work: read this file, then `git log --oneline -20`, then
   `implementation_plan.md`.
+- **Remote**: `origin = git@github.com:cuongtt0201/dsp501-bearing-classification.git`
+  (private repo, branch `main`, SSH auth via `~/.ssh/id_rsa` "antigravity-local" key,
+  registered to the user's personal GitHub account cuongtt0201 on 2026-07-17).
+  **Push after committing** so teammates can see progress.
 - After any meaningful milestone (a module implemented, a training run finished, a
   design decision made): update the **Current State** section below, prepend a dated
   entry to **Log** (newest entry on top, never delete old entries), then
